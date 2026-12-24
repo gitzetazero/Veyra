@@ -334,6 +334,10 @@ impl Horizon {
 
 /// Asks the game that a command started to close, as its window's close button does. Without a window there is no
 /// world open yet, so then, or with `force`, the command and everything it started end at once.
+#[cfg_attr(
+    not(windows),
+    expect(unused_variables, reason = "Horizon is only offered on Windows")
+)]
 pub fn close(pid: u32, force: bool) {
     // Not `taskkill` without `/F`: it refuses because the game has a console host of its own.
     #[cfg(windows)]
