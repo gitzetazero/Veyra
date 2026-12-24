@@ -56,6 +56,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as des
 - Launcher, tools, client core and modules: **GPL-3.0-only**
 - `client/api` and `crates/manifest`: **Apache-2.0**
 - Documentation: **CC-BY-4.0**
-- Name and logo: not licensed; see [TRADEMARKS.md](TRADEMARKS.md)
+- The VEYRA name and logo are not licensed. Forks are welcome, but must use their own name, logo, signing keys and Microsoft Entra application.
 
 See [LICENSE](LICENSE) and [REUSE.toml](REUSE.toml) for the mapping from paths to licences.
