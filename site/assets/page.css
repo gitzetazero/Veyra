@@ -1,0 +1,383 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The launcher's palette, with its window crossing from light to dark. */
+
+@font-face {
+  font-family: Figtree;
+  src: url('figtree.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f0f0ef;
+  --ink: #1d1e20;
+  --soft: #46494c;
+  --raised: #2a2c2e;
+  --line: #3a3d40;
+  --muted: #a9abad;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font: 18px/1.55 Figtree, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.wrap {
+  width: min(1120px, 100% - 48px);
+  margin-inline: auto;
+}
+
+/* ---------- Opening ---------- */
+
+.top {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding-block: 22px;
+  font-size: 16px;
+  font-weight: 550;
+}
+
+.bar a {
+  text-decoration: none;
+}
+
+.bar a:hover {
+  text-decoration: underline;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-inline-end: auto;
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.opening {
+  display: grid;
+  grid-template-columns: 1fr 440px;
+  gap: 64px;
+  align-items: start;
+}
+
+.offer {
+  padding-block: 88px 96px;
+}
+
+h1 {
+  max-width: 11ch;
+  font-size: clamp(44px, 6.4vw, 78px);
+  font-weight: 680;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+.offer p {
+  max-width: 34ch;
+  margin-top: 26px;
+  color: var(--soft);
+  font-size: 21px;
+  line-height: 1.45;
+}
+
+.download {
+  display: inline-block;
+  margin-top: 34px;
+  padding: 16px 28px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.download:hover {
+  background: #000;
+}
+
+.offer .needs {
+  margin-top: 14px;
+  font-size: 16px;
+}
+
+.window {
+  width: 440px;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 24px 50px rgb(0 0 0 / 0.24);
+}
+
+.opening .window {
+  margin: 96px 0 -96px;
+}
+
+/* ---------- Sections ---------- */
+
+section {
+  padding-top: 128px;
+}
+
+/* Leaves room for the end of the window above. */
+section:first-child {
+  padding-top: 208px;
+}
+
+h2 {
+  max-width: 20ch;
+  font-size: clamp(31px, 3.8vw, 44px);
+  font-weight: 660;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+section p {
+  max-width: 58ch;
+  color: var(--muted);
+}
+
+h2 + p {
+  margin-top: 18px;
+}
+
+p + p {
+  margin-top: 14px;
+}
+
+/* The instances, as the launcher lists them. */
+.instances {
+  margin-top: 40px;
+  list-style: none;
+}
+
+.instances li {
+  display: grid;
+  grid-template-columns: 64px 220px 1fr;
+  gap: 24px;
+  align-items: center;
+  padding-block: 20px;
+}
+
+.instances img,
+.instances svg {
+  width: 64px;
+  height: 64px;
+  border-radius: 9px;
+}
+
+.instances h3 {
+  font-size: 24px;
+  font-weight: 640;
+  line-height: 1.2;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 440px 1fr;
+  gap: 88px;
+  align-items: center;
+}
+
+.pair .window {
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.without h2 {
+  max-width: none;
+  font-size: clamp(40px, 8.4vw, 104px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.without p {
+  margin-top: 32px;
+  font-size: 20px;
+}
+
+.halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 88px;
+}
+
+.halves h2 {
+  font-size: 32px;
+}
+
+.questions dl {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 30px 64px;
+  margin-top: 40px;
+}
+
+dt {
+  font-size: 20px;
+  font-weight: 620;
+  line-height: 1.35;
+}
+
+dd {
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+/* ---------- End ---------- */
+
+.end {
+  margin-top: 136px;
+  padding-block: 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.end p {
+  margin-top: 16px;
+  color: var(--soft);
+}
+
+.end .download {
+  margin-top: 28px;
+}
+
+footer {
+  padding-block: 36px 52px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin-bottom: 18px;
+  color: var(--paper);
+}
+
+footer p {
+  max-width: 80ch;
+}
+
+@media (max-width: 960px) {
+  .opening,
+  .pair,
+  .halves {
+    grid-template-columns: 1fr;
+    gap: 44px;
+  }
+
+  .opening {
+    gap: 0;
+  }
+
+  .offer {
+    padding-block: 44px 24px;
+  }
+
+  h1 {
+    max-width: 13ch;
+  }
+
+  .opening .window {
+    margin-top: 20px;
+  }
+
+  section {
+    padding-top: 92px;
+  }
+
+  section:first-child {
+    padding-top: 172px;
+  }
+
+  .pair .window {
+    order: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    font-size: 17px;
+  }
+
+  .wrap {
+    width: calc(100% - 40px);
+  }
+
+  .bar {
+    gap: 20px;
+  }
+
+  .offer p {
+    font-size: 19px;
+  }
+
+  .window {
+    width: 100%;
+  }
+
+  .instances li {
+    grid-template-columns: 52px 1fr;
+    gap: 4px 18px;
+  }
+
+  .instances img,
+  .instances svg {
+    grid-row: span 2;
+    align-self: start;
+    width: 52px;
+    height: 52px;
+  }
+
+  .questions dl {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  dd + dt {
+    margin-top: 22px;
+  }
+
+  .end {
+    margin-top: 96px;
+    padding-block: 64px;
+  }
+}
