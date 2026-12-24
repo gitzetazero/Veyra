@@ -10,7 +10,6 @@ repository.workspace = true
 
 [lib]
 name = "veyra_launcher_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.7.4", features = [] }

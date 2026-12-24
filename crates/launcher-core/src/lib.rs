@@ -4,7 +4,11 @@
 #![forbid(unsafe_code)]
 
 pub mod accounts;
+pub mod error;
+pub mod files;
 pub mod library;
+pub mod minecraft;
+pub mod net;
 pub mod options;
 pub mod search;
 pub mod settings;
