@@ -1,0 +1,970 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The launcher itself: what it knows, and what each action from the UI does.
+
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+    time::Duration,
+};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    accounts::{Account, AccountKind, Accounts},
+    error::{Error, Result},
+    files::{self, Folders},
+    install,
+    launch::{self, Player, Session},
+    library::{Entry, Game, Library, OFFICIAL_ID, Source, Status},
+    loader::LoaderKind,
+    microsoft::{self, SignedIn},
+    minecraft::{self, Version},
+    modrinth,
+    mods::{self, Mod},
+    net::{Http, Job},
+    official,
+    search::{self, Results},
+    settings::{MEMORY_GB, Settings},
+    vault::Vault,
+    worlds::{self, World},
+};
+
+/// Everything the UI draws. Sent again after every change.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct State {
+    pub games: Library,
+    pub accounts: Accounts,
+    pub settings: Settings,
+    /// The code to type on Microsoft's page, while someone is signing in.
+    pub sign_in_code: Option<String>,
+    /// Why the last sign-in failed, as an [`Error::code`].
+    pub sign_in_problem: Option<&'static str>,
+}
+
+/// What is inside a game's folder.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Contents {
+    mods: Vec<Mod>,
+    worlds: Vec<World>,
+    /// Whether this version can open a world directly.
+    can_enter_worlds: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Action {
+    /// Adds a modpack from Modrinth, or Minecraft on its own if `project` is empty.
+    Install {
+        project: String,
+    },
+    /// Installs a game that is already on the list, or finishes doing it.
+    Prepare {
+        id: String,
+    },
+    Cancel {
+        id: String,
+    },
+    /// Opens a game, and directly one of its worlds if there is a `world` folder.
+    Play {
+        id: String,
+        world: Option<String>,
+    },
+    Stop {
+        id: String,
+    },
+    Remove {
+        id: String,
+        delete_worlds: bool,
+    },
+    /// Puts the official game back to how it was when installed.
+    Reset {
+        delete_worlds: bool,
+    },
+    Duplicate {
+        id: String,
+    },
+    SetVersion {
+        id: String,
+        version: String,
+    },
+    SetMemory {
+        id: String,
+        memory_gb: u8,
+    },
+    ToggleMod {
+        id: String,
+        file: String,
+    },
+    UpdateMods {
+        id: String,
+    },
+    AddMod {
+        id: String,
+        project: String,
+    },
+    /// Starts signing in with a Microsoft account.
+    AddPremium,
+    CancelPremium,
+    AddOffline {
+        name: String,
+    },
+    SelectAccount {
+        id: String,
+    },
+    RemoveAccount {
+        id: String,
+    },
+}
+
+/// What the desktop app has to do.
+pub enum Event<'a> {
+    Changed(&'a State),
+    /// Opens an address in the browser.
+    Open(&'a str),
+    /// The launcher's window should be hidden, or shown again.
+    Hide(bool),
+}
+
+pub struct Setup {
+    /// VEYRA's folder.
+    pub root: PathBuf,
+    /// VEYRA's id as a Microsoft application. It is public.
+    pub client_id: &'static str,
+    /// The VEYRA mod that comes with the launcher, if this build has it.
+    pub own_mod: Option<PathBuf>,
+    /// Name of VEYRA in the system's password store.
+    pub vault: &'static str,
+}
+
+type Notify = Box<dyn Fn(Event<'_>) + Send + Sync>;
+
+pub struct Launcher {
+    http: Http,
+    folders: Folders,
+    vault: Vault,
+    client_id: &'static str,
+    own_mod: Option<PathBuf>,
+    notify: Notify,
+    data: Mutex<Data>,
+    /// Held while sign-ins are read and written, so that two games do not renew the same one.
+    signing: Mutex<()>,
+}
+
+struct Data {
+    state: State,
+    /// Installations, by game.
+    jobs: HashMap<String, Arc<Job>>,
+    /// Running games.
+    running: HashMap<String, Running>,
+    signing_in: Option<Arc<Job>>,
+}
+
+struct Running {
+    pid: u32,
+    /// Whether the player has already asked for it to close.
+    closing: bool,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct SavedAccounts {
+    list: Vec<Account>,
+    active: Option<String>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Reads a saved file. A broken one is set aside, so that nothing in it is lost.
+fn load<T: Default>(path: &Path, read: impl Fn(&Path) -> Result<T>) -> T {
+    read(path).unwrap_or_else(|err| {
+        eprintln!("could not read {}: {err}", path.display());
+        // If this fails, the file is still where it was.
+        let _ = std::fs::rename(path, path.with_extension("broken.json"));
+        T::default()
+    })
+}
+
+impl Launcher {
+    pub fn new(setup: Setup, notify: impl Fn(Event<'_>) + Send + Sync + 'static) -> Arc<Self> {
+        let root = setup.root;
+        let settings = load(&root.join("settings.json"), Settings::load);
+        let games: Vec<Game> = load(&root.join("library.json"), |p| {
+            Ok(files::read_json(p)?.unwrap_or_default())
+        });
+        let saved: SavedAccounts = load(&root.join("accounts.json"), |p| {
+            Ok(files::read_json(p)?.unwrap_or_default())
+        });
+        let state = State {
+            games: Library::new(games, official::game(settings.memory_gb)),
+            accounts: Accounts::new(saved.list, saved.active.as_deref()),
+            settings,
+            sign_in_code: None,
+            sign_in_problem: None,
+        };
+        Arc::new(Self {
+            http: Http::default(),
+            vault: Vault::new(root.join("sign-ins.bin"), setup.vault),
+            folders: Folders::new(root),
+            client_id: setup.client_id,
+            own_mod: setup.own_mod,
+            notify: Box::new(notify),
+            data: Mutex::new(Data {
+                state,
+                jobs: HashMap::new(),
+                running: HashMap::new(),
+                signing_in: None,
+            }),
+            signing: Mutex::new(()),
+        })
+    }
+
+    fn data(&self) -> MutexGuard<'_, Data> {
+        lock(&self.data)
+    }
+
+    pub fn state(&self) -> State {
+        self.data().state.clone()
+    }
+
+    /// Changes something without saving it.
+    fn show<T>(&self, change: impl FnOnce(&mut Data) -> Result<T>) -> Result<T> {
+        let mut data = self.data();
+        let result = change(&mut data)?;
+        // Still locked, so that states reach the UI in order.
+        (self.notify)(Event::Changed(&data.state));
+        Ok(result)
+    }
+
+    /// Changes something and saves it.
+    fn change<T>(&self, change: impl FnOnce(&mut Data) -> Result<T>) -> Result<T> {
+        self.show(|data| {
+            let result = change(data)?;
+            let State {
+                games, accounts, ..
+            } = &data.state;
+            files::write_json(&self.folders.root.join("library.json"), games)?;
+            let accounts = SavedAccounts {
+                list: accounts.list().to_vec(),
+                active: accounts.active().map(|a| a.id.clone()),
+            };
+            files::write_json(&self.folders.root.join("accounts.json"), &accounts)?;
+            Ok(result)
+        })
+    }
+
+    pub fn save_settings(&self, settings: Settings) -> Result {
+        let settings = settings.sanitized();
+        self.show(|data| {
+            files::write_json(&self.folders.root.join("settings.json"), &settings)?;
+            data.state.settings = settings;
+            Ok(())
+        })
+    }
+
+    // ---------- Questions ----------
+
+    pub fn search(&self, query: &str) -> Result<Results> {
+        let games = self.state().games;
+        search::search(&self.http, &games, query)
+    }
+
+    /// Minecraft versions, newest first.
+    pub fn versions(&self) -> Result<Vec<String>> {
+        minecraft::releases(&self.http, &self.folders)
+    }
+
+    /// The folder of a game, or of everything. It exists.
+    pub fn folder(&self, id: Option<&str>) -> Result<PathBuf> {
+        let path = match id {
+            Some(id) => self.folders.game(&self.game(id)?.id)?,
+            None => self.folders.root.clone(),
+        };
+        files::create_dir(&path)?;
+        Ok(path)
+    }
+
+    pub fn contents(&self, id: &str) -> Result<Contents> {
+        let folder = self.folder(Some(id))?;
+        let game = self.game(id)?;
+        let enter = || Version::load(&self.http, &self.folders, &game.minecraft);
+        Ok(Contents {
+            mods: mods::list(&folder.join("mods")),
+            worlds: worlds::list(&folder.join("saves")),
+            can_enter_worlds: game.installed && enter().is_ok_and(|v| launch::can_enter_worlds(&v)),
+        })
+    }
+
+    /// Newer versions of a game's mods, by file name.
+    pub fn mod_updates(&self, id: &str) -> Result<HashMap<String, String>> {
+        let (folder, minecraft, loader) = self.modded(id)?;
+        let updates = mods::updates(&self.http, &folder, &minecraft, loader)?;
+        let named = updates.into_iter().map(|(file, version)| {
+            let file = file.strip_suffix(mods::OFF).unwrap_or(&file).to_owned();
+            (file, version.version_number)
+        });
+        Ok(named.collect())
+    }
+
+    pub fn search_mods(&self, id: &str, query: &str) -> Result<Vec<Entry>> {
+        let (_, minecraft, loader) = self.modded(id)?;
+        modrinth::search_mods(&self.http, query, &minecraft, loader)
+    }
+
+    fn game(&self, id: &str) -> Result<Game> {
+        self.data().state.games.get(id).cloned()
+    }
+
+    /// The mods folder, Minecraft version and loader of a game whose mods the player can change.
+    fn modded(&self, id: &str) -> Result<(PathBuf, String, LoaderKind)> {
+        let game = self.game(id)?;
+        let loader = game.loader.filter(|_| game.source != Source::Official);
+        let loader =
+            loader.ok_or_else(|| Error::Refused(format!("{id:?} cannot have other mods")))?;
+        Ok((
+            self.folders.game(id)?.join("mods"),
+            game.minecraft,
+            loader.kind,
+        ))
+    }
+
+    // ---------- Actions ----------
+
+    /// Does what the player asked for. Long installations go on in the background.
+    pub fn act(self: &Arc<Self>, action: Action) -> Result {
+        match action {
+            Action::Install { project } if project.is_empty() => {
+                let entry = search::minecraft();
+                let memory = self.data().state.settings.memory_gb;
+                self.add(|games| {
+                    Game::new(
+                        &games.free_id(&entry.name),
+                        &entry.name,
+                        entry.source,
+                        memory,
+                    )
+                })
+            }
+            Action::Install { project } => {
+                let pack = modrinth::pack(&self.http, &project)?;
+                let memory = self.data().state.settings.memory_gb;
+                self.add(|games| {
+                    let mut game =
+                        Game::new(&games.free_id(&pack.name), &pack.name, pack.source, memory);
+                    game.project = Some(pack.id);
+                    game.cover = pack.cover;
+                    game
+                })
+            }
+            Action::Prepare { id } => self.begin(&id, None),
+            Action::Cancel { id } => {
+                let job = self.data().jobs.get(&id).cloned();
+                job.ok_or(Error::Busy)?.cancel();
+                Ok(())
+            }
+            Action::Play { id, world } => self.begin(&id, Some(world)),
+            Action::Stop { id } => {
+                let running = self
+                    .data()
+                    .running
+                    .get_mut(&id)
+                    .map(|r| (r.pid, std::mem::replace(&mut r.closing, true)));
+                let (pid, again) = running.ok_or(Error::Busy)?;
+                launch::ask_to_close(pid, again);
+                Ok(())
+            }
+            Action::Remove { id, delete_worlds } => {
+                if self.game(&id)?.source == Source::Official {
+                    return Err(Error::Refused("the official game cannot be removed".into()));
+                }
+                self.busy(&id, |_, folder| {
+                    self.delete_files(&id, folder, delete_worlds)
+                })?;
+                self.change(|data| data.state.games.remove(&id).map(|_| ()))
+            }
+            Action::Reset { delete_worlds } => self.reset(delete_worlds),
+            Action::Duplicate { id } => {
+                let copy = self.data().state.games.copy_of(&id)?;
+                self.busy(&id, |_, folder| {
+                    files::copy_dir(folder, &self.folders.game(&copy.id)?)
+                })?;
+                self.change(|data| {
+                    data.state.games.add_below(&id, copy);
+                    Ok(())
+                })
+            }
+            Action::SetVersion { id, version } => {
+                let known = self.versions()?.contains(&version);
+                self.change(|data| {
+                    let game = data.state.games.idle_mut(&id)?;
+                    // Modpacks and VEYRA are made for one version.
+                    if !known || game.source != Source::Mojang {
+                        return Err(Error::Refused(format!(
+                            "Minecraft {version:?} cannot be chosen"
+                        )));
+                    }
+                    game.minecraft = version;
+                    Ok(())
+                })
+            }
+            Action::SetMemory { id, memory_gb } => self.change(|data| {
+                let memory = memory_gb.clamp(*MEMORY_GB.start(), *MEMORY_GB.end());
+                data.state.games.get_mut(&id)?.memory_gb = memory;
+                Ok(())
+            }),
+            Action::ToggleMod { id, file } => {
+                self.busy(&id, |_, folder| mods::toggle(&folder.join("mods"), &file))
+            }
+            Action::UpdateMods { id } => {
+                let (folder, minecraft, loader) = self.modded(&id)?;
+                self.busy(&id, |_, _| {
+                    mods::update_all(&self.http, &folder, &minecraft, loader)
+                })
+            }
+            Action::AddMod { id, project } => {
+                let (folder, minecraft, loader) = self.modded(&id)?;
+                self.busy(&id, |_, _| {
+                    mods::add(&self.http, &folder, &project, &minecraft, loader)
+                })
+            }
+            Action::AddPremium => self.sign_in(),
+            Action::CancelPremium => self.show(|data| {
+                if let Some(job) = data.signing_in.take() {
+                    job.cancel();
+                }
+                data.state.sign_in_code = None;
+                data.state.sign_in_problem = None;
+                Ok(())
+            }),
+            Action::AddOffline { name } => {
+                self.change(|data| Ok(data.state.accounts.add_offline(name.trim())?))
+            }
+            Action::SelectAccount { id } => {
+                self.change(|data| Ok(data.state.accounts.select(&id)?))
+            }
+            Action::RemoveAccount { id } => {
+                self.change(|data| Ok(data.state.accounts.remove(&id)?))?;
+                let _signing = lock(&self.signing);
+                let mut tokens = self.vault.load()?;
+                match tokens.remove(&id) {
+                    Some(_) => self.vault.save(&tokens),
+                    None => Ok(()),
+                }
+            }
+        }
+    }
+
+    /// Installs a modpack from a file (`.mrpack`).
+    pub fn install_file(self: &Arc<Self>, path: &Path) -> Result {
+        let index = modrinth::read_pack(path)?;
+        let memory = self.data().state.settings.memory_gb;
+        let id = self.data().state.games.free_id(&index.name);
+        let kept = self
+            .folders
+            .root
+            .join("downloads")
+            .join(format!("{id}.mrpack"));
+        files::create_dir(&self.folders.root.join("downloads"))?;
+        std::fs::copy(path, &kept).map_err(Error::disk(path))?;
+        self.add(|_| Game::new(&id, &index.name, Source::Modrinth, memory))
+    }
+
+    /// Adds a game to the list and starts installing it.
+    fn add(self: &Arc<Self>, game: impl FnOnce(&Library) -> Game) -> Result {
+        let id = self.change(|data| {
+            let games = &mut data.state.games;
+            let game = game(games);
+            let id = game.id.clone();
+            let same = |g: &Game| game.project.is_some() && g.project == game.project;
+            if games.games().iter().any(same) {
+                return Err(Error::Refused(format!(
+                    "{:?} is already installed",
+                    game.name
+                )));
+            }
+            games.add(game)?;
+            Ok(id)
+        })?;
+        self.begin(&id, None)
+    }
+
+    /// Does something with a game's files while nothing else can happen to it.
+    fn busy<T>(&self, id: &str, work: impl FnOnce(&Game, &Path) -> Result<T>) -> Result<T> {
+        let game = self.show(|data| {
+            let game = data.state.games.idle_mut(id)?;
+            let before = game.clone();
+            game.status = Status::Installing { percent: None };
+            Ok(before)
+        })?;
+        let result = self
+            .folders
+            .game(id)
+            .and_then(|folder| work(&game, &folder));
+        self.show(|data| {
+            data.state.games.get_mut(id)?.status = game.status;
+            Ok(())
+        })?;
+        result
+    }
+
+    /// Deletes a game's folder. The worlds are moved to a safe place unless the player says otherwise.
+    fn delete_files(&self, id: &str, folder: &Path, delete_worlds: bool) -> Result {
+        if !delete_worlds {
+            worlds::keep(&folder.join("saves"), &self.folders.kept_worlds(), id)?;
+        }
+        files::remove_dir(folder)?;
+        // It is only there if the installation did not finish.
+        let _ = std::fs::remove_file(
+            self.folders
+                .root
+                .join("downloads")
+                .join(format!("{id}.mrpack")),
+        );
+        Ok(())
+    }
+
+    fn reset(&self, delete_worlds: bool) -> Result {
+        self.busy(OFFICIAL_ID, |_, folder| {
+            let saves = folder.join("saves");
+            let aside = files::temporary(folder);
+            let keep = !delete_worlds && saves.exists();
+            if keep {
+                std::fs::rename(&saves, &aside).map_err(Error::disk(&saves))?;
+            }
+            let deleted = files::remove_dir(folder);
+            if keep {
+                files::create_dir(folder)?;
+                std::fs::rename(&aside, &saves).map_err(Error::disk(&aside))?;
+            }
+            deleted
+        })?;
+        self.change(|data| {
+            let fresh = official::game(data.state.settings.memory_gb);
+            *data.state.games.get_mut(OFFICIAL_ID)? = fresh;
+            Ok(())
+        })
+    }
+
+    // ---------- Installing and playing ----------
+
+    /// Installs what is missing in the background, and then opens the game if `play` says so.
+    fn begin(self: &Arc<Self>, id: &str, play: Option<Option<String>>) -> Result {
+        let job = Arc::new(Job::default());
+        let thorough = self.show(|data| {
+            if play.is_some() && data.state.accounts.active().is_none() {
+                return Err(Error::SignIn("there are no accounts".into()));
+            }
+            let game = data.state.games.idle_mut(id)?;
+            game.status = Status::Installing { percent: None };
+            // Something may be broken if it went wrong last time.
+            let thorough = game.problem.take().is_some() || !game.installed;
+            data.jobs.insert(id.into(), Arc::clone(&job));
+            Ok(thorough)
+        })?;
+        let launcher = Arc::clone(self);
+        let id = id.to_owned();
+        thread::spawn(move || {
+            let result = launcher.prepare(&id, thorough, &job);
+            let result = result.and_then(|version| match play {
+                Some(world) => launcher.play(&id, &version, world.as_deref(), &job),
+                None => Ok(()),
+            });
+            if let Err(err) = launcher.finish(&id, result) {
+                eprintln!("{id}: {err}");
+            }
+        });
+        Ok(())
+    }
+
+    fn prepare(&self, id: &str, thorough: bool, job: &Job) -> Result<Version> {
+        let mut game = self.game(id)?;
+        let done = AtomicBool::new(false);
+        let result = thread::scope(|scope| {
+            scope.spawn(|| {
+                let mut shown = None;
+                while !done.load(Ordering::Relaxed) {
+                    let percent = job.percent();
+                    if percent != shown {
+                        shown = percent;
+                        // The game cannot leave the list while it is being installed.
+                        let _ = self.show(|data| {
+                            data.state.games.get_mut(id)?.status = Status::Installing { percent };
+                            Ok(())
+                        });
+                    }
+                    thread::sleep(Duration::from_millis(150));
+                }
+            });
+            let own_mod = self.own_mod.as_deref();
+            let result =
+                install::prepare(&self.http, &self.folders, own_mod, &mut game, thorough, job);
+            done.store(true, Ordering::Relaxed);
+            result
+        });
+        // What was learned is worth keeping even if it failed. The rest may have changed meanwhile.
+        self.change(|data| {
+            let known = data.state.games.get_mut(id)?;
+            known.minecraft = game.minecraft;
+            known.loader = game.loader;
+            known.provided = game.provided;
+            known.installed = game.installed;
+            Ok(())
+        })?;
+        result
+    }
+
+    /// Opens the game and waits until it closes.
+    fn play(&self, id: &str, version: &Version, world: Option<&str>, job: &Job) -> Result {
+        let player = self.player()?;
+        job.check()?;
+        let folder = self.folders.game(id)?;
+        let State {
+            settings, games, ..
+        } = self.state();
+        let session = Session {
+            folder: &folder,
+            player: &player,
+            client_id: self.client_id,
+            memory_gb: games.get(id)?.memory_gb,
+            language: settings.language.as_deref(),
+            world,
+        };
+        let mut child = launch::start(&self.folders, version, &session)?;
+        let pid = child.id();
+        self.show(|data| {
+            data.jobs.remove(id);
+            data.running.insert(
+                id.into(),
+                Running {
+                    pid,
+                    closing: false,
+                },
+            );
+            data.state.games.get_mut(id)?.status = Status::Running;
+            Ok(())
+        })?;
+        if settings.hide_while_playing {
+            (self.notify)(Event::Hide(true));
+        }
+        let ended = child.wait();
+        let (closing, last) = {
+            let mut data = self.data();
+            let closing = data.running.remove(id).is_some_and(|r| r.closing);
+            (closing, data.running.is_empty())
+        };
+        if last {
+            (self.notify)(Event::Hide(false));
+        }
+        let ended = ended.map_err(Error::disk(&folder))?;
+        if ended.success() || closing {
+            return Ok(());
+        }
+        Err(Error::Process("Minecraft".into(), ended.to_string()))
+    }
+
+    /// Leaves the game as it should be after `result`.
+    fn finish(&self, id: &str, result: Result) -> Result {
+        let game = self.change(|data| {
+            data.jobs.remove(id);
+            let game = data.state.games.get_mut(id)?;
+            game.status = game.idle();
+            if let Err(err) = &result
+                && !matches!(err, Error::Cancelled)
+            {
+                eprintln!("{id}: {err}");
+                game.problem = Some(err.code());
+            }
+            Ok(game.clone())
+        })?;
+        // Cancelling the first installation takes the game away.
+        if matches!(result, Err(Error::Cancelled))
+            && !game.installed
+            && game.source != Source::Official
+        {
+            self.busy(id, |_, folder| self.delete_files(id, folder, false))?;
+            self.change(|data| data.state.games.remove(id).map(|_| ()))?;
+        }
+        Ok(())
+    }
+
+    // ---------- Accounts ----------
+
+    fn sign_in(self: &Arc<Self>) -> Result {
+        let code = microsoft::request_code(&self.http, self.client_id)?;
+        let job = Arc::new(Job::default());
+        self.show(|data| {
+            if let Some(before) = data.signing_in.replace(Arc::clone(&job)) {
+                before.cancel();
+            }
+            data.state.sign_in_code = Some(code.user_code.clone());
+            data.state.sign_in_problem = None;
+            Ok(())
+        })?;
+        (self.notify)(Event::Open(&code.url()));
+        let launcher = Arc::clone(self);
+        thread::spawn(move || {
+            let result = microsoft::wait_for_code(&launcher.http, launcher.client_id, &code, &job);
+            let result = result.and_then(|signed_in| {
+                job.check()?;
+                launcher.remember(signed_in, true)
+            });
+            if matches!(result, Err(Error::Cancelled)) {
+                return;
+            }
+            let shown = launcher.show(|data| {
+                data.signing_in = None;
+                data.state.sign_in_code = None;
+                data.state.sign_in_problem = result.as_ref().err().map(Error::code);
+                Ok(())
+            });
+            for err in [result, shown].into_iter().filter_map(Result::err) {
+                eprintln!("sign-in: {err}");
+            }
+        });
+        Ok(())
+    }
+
+    /// Keeps a sign-in, and starts using its account if it is `new`.
+    fn remember(&self, signed_in: SignedIn, new: bool) -> Result {
+        let _signing = lock(&self.signing);
+        self.store(signed_in, new).map(|_| ())
+    }
+
+    /// Call it with `signing` locked.
+    fn store(&self, signed_in: SignedIn, new: bool) -> Result<Player> {
+        let SignedIn {
+            id,
+            name,
+            face,
+            tokens,
+        } = signed_in;
+        // Sign-ins that cannot be read are of no use. Their players will be asked to sign in again.
+        let mut all = self.vault.load().unwrap_or_default();
+        let player = Player {
+            name: name.clone(),
+            id: id.clone(),
+            token: tokens.minecraft.clone(),
+        };
+        all.insert(id.clone(), tokens);
+        self.vault.save(&all)?;
+        self.change(|data| {
+            let accounts = &mut data.state.accounts;
+            let active = accounts.active().map(|a| a.id.clone());
+            accounts.add_premium(&id, &name, face);
+            if let Some(active) = active.filter(|_| !new) {
+                accounts.select(&active)?;
+            }
+            Ok(())
+        })?;
+        Ok(player)
+    }
+
+    /// The account in use, ready to play.
+    fn player(&self) -> Result<Player> {
+        let account = self.data().state.accounts.active().cloned();
+        let account = account.ok_or_else(|| Error::SignIn("there are no accounts".into()))?;
+        if account.kind == AccountKind::Offline {
+            return Ok(Player::offline(&account.name));
+        }
+        let _signing = lock(&self.signing);
+        let saved = self
+            .vault
+            .load()
+            .map_err(|err| Error::SignIn(err.to_string()))?;
+        let saved = saved.get(&account.id).cloned();
+        let saved = saved.ok_or_else(|| Error::SignIn("it is not saved".into()))?;
+        if saved.expires <= microsoft::now() + 10 * 60 {
+            match microsoft::refresh(&self.http, self.client_id, &saved.refresh) {
+                Ok(signed_in) => return self.store(signed_in, false),
+                // Without internet, the player can still enter their own worlds.
+                Err(Error::Network { .. }) => {}
+                Err(err) => return Err(err),
+            }
+        }
+        Ok(Player {
+            name: account.name,
+            id: account.id,
+            token: saved.minecraft,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::files::testing::TempFolder;
+
+    fn launcher(root: &Path) -> Arc<Launcher> {
+        let setup = Setup {
+            root: root.into(),
+            client_id: "test",
+            own_mod: None,
+            vault: "veyra-test",
+        };
+        Launcher::new(setup, |_| {})
+    }
+
+    /// A launcher with VEYRA and an installed game called `pack` that has a world and a mod.
+    fn with_pack(root: &Path) -> Result<Arc<Launcher>> {
+        let mut game = Game::new("pack", "Pack", Source::Modrinth, 4);
+        game.installed = true;
+        files::write_json(&root.join("library.json"), &[game])?;
+        for file in ["games/pack/saves/a/level.dat", "games/pack/mods/m.jar"] {
+            files::write(&root.join(file), b"")?;
+        }
+        Ok(launcher(root))
+    }
+
+    fn ids(launcher: &Launcher) -> Vec<String> {
+        launcher
+            .state()
+            .games
+            .games()
+            .iter()
+            .map(|g| g.id.clone())
+            .collect()
+    }
+
+    #[test]
+    fn starts_with_the_official_game_and_needs_an_account_to_play() {
+        let temp = TempFolder::new("launcher-new");
+        let launcher = launcher(&temp.0);
+        assert_eq!(ids(&launcher), [OFFICIAL_ID]);
+        let play = Action::Play {
+            id: OFFICIAL_ID.into(),
+            world: None,
+        };
+        assert_eq!(launcher.act(play).map_err(|e| e.code()), Err("signIn"));
+        assert_eq!(
+            launcher.state().games.games().first().map(|g| g.status),
+            Some(Status::New)
+        );
+    }
+
+    #[test]
+    fn removing_a_game_keeps_its_worlds_unless_told_otherwise() -> Result {
+        for delete_worlds in [false, true] {
+            let temp = TempFolder::new(&format!("launcher-remove-{delete_worlds}"));
+            let launcher = with_pack(&temp.0)?;
+            launcher.act(Action::Remove {
+                id: "pack".into(),
+                delete_worlds,
+            })?;
+            assert_eq!(ids(&launcher), [OFFICIAL_ID]);
+            assert!(!temp.0.join("games/pack").exists());
+            assert_eq!(
+                temp.0.join("kept-worlds/pack/a/level.dat").exists(),
+                !delete_worlds
+            );
+            assert_eq!(ids(&super::tests::launcher(&temp.0)), [OFFICIAL_ID]);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_copy_has_its_own_files() -> Result {
+        let temp = TempFolder::new("launcher-copy");
+        let launcher = with_pack(&temp.0)?;
+        launcher.act(Action::Duplicate { id: "pack".into() })?;
+        assert_eq!(ids(&launcher), [OFFICIAL_ID, "pack", "pack-2"]);
+        launcher.act(Action::ToggleMod {
+            id: "pack-2".into(),
+            file: "m.jar".into(),
+        })?;
+        let on = |id| {
+            launcher
+                .contents(id)
+                .map(|c| c.mods.iter().all(|m| m.enabled))
+        };
+        assert!(on("pack")? && !on("pack-2")?);
+        assert!(
+            launcher
+                .act(Action::ToggleMod {
+                    id: "pack".into(),
+                    file: "../x".into()
+                })
+                .is_err()
+        );
+        // An error leaves the game usable.
+        assert_eq!(launcher.game("pack")?.status, Status::Ready);
+        Ok(())
+    }
+
+    #[test]
+    fn resetting_the_official_game_keeps_its_worlds() -> Result {
+        let temp = TempFolder::new("launcher-reset");
+        let launcher = launcher(&temp.0);
+        for file in ["saves/a/level.dat", "options.txt"] {
+            files::write(&temp.0.join("games/veyra").join(file), b"")?;
+        }
+        launcher.act(Action::SetMemory {
+            id: OFFICIAL_ID.into(),
+            memory_gb: 200,
+        })?;
+        assert_eq!(launcher.game(OFFICIAL_ID)?.memory_gb, 64);
+        launcher.act(Action::Reset {
+            delete_worlds: false,
+        })?;
+        assert_eq!(launcher.game(OFFICIAL_ID)?, official::game(4));
+        assert!(!temp.0.join("games/veyra/options.txt").exists());
+        assert_eq!(launcher.contents(OFFICIAL_ID)?.worlds.len(), 1);
+        launcher.act(Action::Reset {
+            delete_worlds: true,
+        })?;
+        assert_eq!(launcher.contents(OFFICIAL_ID)?.worlds.len(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn a_broken_library_is_set_aside() -> Result {
+        let temp = TempFolder::new("launcher-broken");
+        files::write(&temp.0.join("library.json"), b"nope")?;
+        assert_eq!(ids(&launcher(&temp.0)), [OFFICIAL_ID]);
+        assert!(temp.0.join("library.broken.json").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn accounts_are_remembered_and_offline_ones_need_a_premium_one() -> Result {
+        let temp = TempFolder::new("launcher-accounts");
+        let offline = || Action::AddOffline {
+            name: " Steve ".into(),
+        };
+        assert_eq!(
+            launcher(&temp.0).act(offline()).map_err(|e| e.code()),
+            Err("needsPremium")
+        );
+        let alex = Account {
+            id: "1".into(),
+            name: "Alex".into(),
+            kind: AccountKind::Premium,
+            face: None,
+        };
+        let saved = SavedAccounts {
+            list: vec![alex],
+            active: None,
+        };
+        files::write_json(&temp.0.join("accounts.json"), &saved)?;
+        launcher(&temp.0).act(offline())?;
+        let launcher = launcher(&temp.0);
+        assert!(launcher.player()? == Player::offline("Steve"));
+        launcher.act(Action::SelectAccount { id: "1".into() })?;
+        // Its sign-in was never saved here.
+        assert_eq!(
+            launcher.player().map(|_| ()).map_err(|e| e.code()),
+            Err("signIn")
+        );
+        Ok(())
+    }
+}

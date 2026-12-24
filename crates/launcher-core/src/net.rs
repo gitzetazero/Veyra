@@ -274,7 +274,15 @@ impl Http {
                 let mode = fs::Permissions::from_mode(0o755);
                 fs::set_permissions(&part, mode).map_err(Error::disk(&part))?;
             }
-            fs::rename(&part, &item.path).map_err(Error::disk(&item.path))
+            let moved = fs::rename(&part, &item.path).map_err(Error::disk(&item.path));
+            // Another installation may have just put the same file there and be using it.
+            moved.or_else(|err| {
+                if item.is_done(true)? {
+                    Ok(())
+                } else {
+                    Err(err)
+                }
+            })
         });
         if result.is_err() {
             let _ = fs::remove_file(&part);

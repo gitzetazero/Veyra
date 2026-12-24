@@ -1,102 +1,118 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The player's games and everything that can happen to them. No disk or network access here.
+//! The player's games: what they are and in which order they are shown. No network access here.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    error::{Error, Result},
+    loader::Loader,
+};
 
 /// The official VEYRA game: always first, can be reset but never removed or duplicated.
 pub const OFFICIAL_ID: &str = "veyra";
 
 /// Where a game comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
     Official,
+    /// Minecraft on its own.
     Mojang,
     Modrinth,
-    CurseForge,
 }
 
-/// Something that can be installed.
+/// Something found that can be installed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Entry {
+    /// Id of the project. Empty for Minecraft on its own.
     pub id: String,
     pub name: String,
     pub source: Source,
-    /// Minecraft version. Empty until known, for example for a pasted link.
-    pub version: String,
+    pub author: String,
     /// Address of the cover image, if there is one.
     pub cover: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Mod {
-    pub id: String,
-    pub name: String,
-    pub version: String,
-    pub enabled: bool,
-    /// Newer version available, if any.
-    pub update: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct World {
-    pub name: String,
-    /// Day it was last played, as `YYYY-MM-DD`.
-    pub last_played: String,
-}
-
-/// `percent` is always below 100: a finished download is `Ready`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Status {
+    /// Not installed yet, or not completely.
+    New,
+    #[default]
     Ready,
+    /// `percent` is missing until it is known how much there is to download.
+    Installing {
+        percent: Option<u8>,
+    },
     Running,
-    Installing { percent: u8 },
-    Failed { percent: u8 },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+impl Status {
+    pub fn is_idle(self) -> bool {
+        matches!(self, Self::New | Self::Ready)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Game {
-    #[serde(flatten)]
-    pub entry: Entry,
-    pub mods: Vec<Mod>,
-    pub worlds: Vec<World>,
+    /// Also the name of its folder.
+    pub id: String,
+    pub name: String,
+    pub source: Source,
+    /// Modrinth project of the modpack. Missing when it was installed from a file.
+    #[serde(default)]
+    pub project: Option<String>,
+    #[serde(default)]
+    pub cover: Option<String>,
+    /// Minecraft version. Empty until known.
+    #[serde(default)]
+    pub minecraft: String,
+    #[serde(default)]
+    pub loader: Option<Loader>,
     pub memory_gb: u8,
-    pub notify_updates: bool,
+    /// Whether its own files are in place. Minecraft itself is checked every time.
+    #[serde(default)]
+    pub installed: bool,
+    /// Files VEYRA put in the official game, to replace them when they change.
+    #[serde(default)]
+    pub provided: Vec<String>,
+    #[serde(skip_deserializing)]
     pub status: Status,
+    /// Why the last installation or session ended badly, as an [`Error::code`].
+    #[serde(skip_deserializing)]
+    pub problem: Option<&'static str>,
 }
 
 impl Game {
-    /// An installed game with no mods or worlds yet.
-    pub fn new(entry: Entry, memory_gb: u8) -> Self {
+    pub fn new(id: &str, name: &str, source: Source, memory_gb: u8) -> Self {
         Self {
-            entry,
-            mods: Vec::new(),
-            worlds: Vec::new(),
+            id: id.into(),
+            name: name.into(),
+            source,
+            project: None,
+            cover: None,
+            minecraft: String::new(),
+            loader: None,
             memory_gb,
-            notify_updates: true,
-            status: Status::Ready,
+            installed: false,
+            provided: Vec::new(),
+            status: Status::New,
+            problem: None,
+        }
+    }
+
+    /// The status when nothing is happening to it.
+    pub fn idle(&self) -> Status {
+        if self.installed {
+            Status::Ready
+        } else {
+            Status::New
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum LibraryError {
-    #[error("there is no game called {0:?}")]
-    UnknownGame(String),
-    #[error("{0:?} is already installed")]
-    AlreadyInstalled(String),
-    #[error("{0:?} cannot do that right now")]
-    WrongStatus(String),
-    #[error("the official game cannot be removed or duplicated")]
-    Official,
-}
-
-type Result<T = ()> = std::result::Result<T, LibraryError>;
-
-/// Installed games, in the order they are shown.
+/// The games, in the order they are shown.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
 pub struct Library {
@@ -104,7 +120,17 @@ pub struct Library {
 }
 
 impl Library {
-    pub fn new(games: Vec<Game>) -> Self {
+    /// The saved games, with the official one first.
+    pub fn new(saved: Vec<Game>, official: Game) -> Self {
+        let mut games = vec![official];
+        for mut game in saved {
+            game.status = game.idle();
+            if game.id == OFFICIAL_ID {
+                games.splice(0..1, [game]);
+            } else {
+                games.push(game);
+            }
+        }
         Self { games }
     }
 
@@ -112,131 +138,89 @@ impl Library {
         &self.games
     }
 
-    pub fn contains(&self, id: &str) -> bool {
-        self.games.iter().any(|g| g.entry.id == id)
-    }
-
     fn position(&self, id: &str) -> Result<usize> {
-        self.games
-            .iter()
-            .position(|g| g.entry.id == id)
-            .ok_or_else(|| LibraryError::UnknownGame(id.into()))
+        let position = self.games.iter().position(|g| g.id == id);
+        position.ok_or_else(|| Error::Refused(format!("there is no game {id:?}")))
     }
 
-    /// The game, to change its options.
-    pub fn game_mut(&mut self, id: &str) -> Result<&mut Game> {
+    pub fn get(&self, id: &str) -> Result<&Game> {
         let index = self.position(id)?;
-        self.games
-            .get_mut(index)
-            .ok_or_else(|| LibraryError::UnknownGame(id.into()))
+        self.games.get(index).ok_or(Error::Busy)
     }
 
-    /// Moves a game to the status `next` gives for its current one; `None` means it is not allowed.
-    fn transition(&mut self, id: &str, next: impl Fn(Status) -> Option<Status>) -> Result {
-        let game = self.game_mut(id)?;
-        game.status = next(game.status).ok_or_else(|| LibraryError::WrongStatus(id.into()))?;
-        Ok(())
+    pub fn get_mut(&mut self, id: &str) -> Result<&mut Game> {
+        let index = self.position(id)?;
+        self.games.get_mut(index).ok_or(Error::Busy)
     }
 
-    /// Adds the game at the end and starts its download.
-    pub fn install(&mut self, entry: Entry, memory_gb: u8) -> Result {
-        if self.contains(&entry.id) {
-            return Err(LibraryError::AlreadyInstalled(entry.id));
+    /// The game, only if it is neither running nor being installed.
+    pub fn idle_mut(&mut self, id: &str) -> Result<&mut Game> {
+        let game = self.get_mut(id)?;
+        if game.status.is_idle() {
+            Ok(game)
+        } else {
+            Err(Error::Busy)
         }
-        let mut game = Game::new(entry, memory_gb);
-        game.status = Status::Installing { percent: 0 };
+    }
+
+    /// An id for a new game that no other uses, made from its name so that its folder can be recognised.
+    pub fn free_id(&self, name: &str) -> String {
+        let letters = name.chars().map(|c| match c {
+            c if c.is_ascii_alphanumeric() => c.to_ascii_lowercase(),
+            _ => '-',
+        });
+        let id: String = letters.collect();
+        let words: Vec<&str> = id.split('-').filter(|w| !w.is_empty()).collect();
+        let id: String = words.join("-").chars().take(40).collect();
+        // Windows does not allow folders called `con` or `nul`, among others. All of them are short.
+        let id = if id.len() < 5 {
+            format!("game-{id}")
+        } else {
+            id
+        };
+        let id = id.trim_matches('-').to_owned();
+        let taken = |id: &str| self.games.iter().any(|g| g.id == id);
+        if !taken(&id) {
+            return id;
+        }
+        let mut numbered = (2_u32..).map(|n| format!("{id}-{n}"));
+        numbered.find(|id| !taken(id)).unwrap_or_default()
+    }
+
+    pub fn add(&mut self, game: Game) -> Result {
+        if self.position(&game.id).is_ok() {
+            return Err(Error::Refused(format!("{:?} already exists", game.id)));
+        }
         self.games.push(game);
         Ok(())
     }
 
-    /// Records download progress. Reaching 100 leaves the game ready to play.
-    pub fn advance(&mut self, id: &str, by: u8) -> Result {
-        self.transition(id, |status| match status {
-            Status::Installing { percent } => Some(match percent.saturating_add(by) {
-                100.. => Status::Ready,
-                percent => Status::Installing { percent },
-            }),
-            _ => None,
-        })
-    }
-
-    pub fn fail(&mut self, id: &str) -> Result {
-        self.transition(id, |status| match status {
-            Status::Installing { percent } => Some(Status::Failed { percent }),
-            _ => None,
-        })
-    }
-
-    /// Resumes a failed download from what is already there.
-    pub fn retry(&mut self, id: &str) -> Result {
-        self.transition(id, |status| match status {
-            Status::Failed { percent } => Some(Status::Installing { percent }),
-            _ => None,
-        })
-    }
-
-    pub fn play(&mut self, id: &str) -> Result {
-        self.transition(id, |s| (s == Status::Ready).then_some(Status::Running))
-    }
-
-    pub fn stop(&mut self, id: &str) -> Result {
-        self.transition(id, |s| (s == Status::Running).then_some(Status::Ready))
-    }
-
-    /// Removes a game, or cancels its download. A running game has to be closed first.
-    pub fn remove(&mut self, id: &str) -> Result {
+    /// Takes a game off the list. Its files are not touched here.
+    pub fn remove(&mut self, id: &str) -> Result<Game> {
+        if self.idle_mut(id)?.source == Source::Official {
+            return Err(Error::Refused("the official game cannot be removed".into()));
+        }
         let index = self.position(id)?;
-        let game = self.game_mut(id)?;
-        if game.entry.source == Source::Official {
-            return Err(LibraryError::Official);
-        }
-        if game.status == Status::Running {
-            return Err(LibraryError::WrongStatus(id.into()));
-        }
-        self.games.remove(index);
-        Ok(())
+        Ok(self.games.remove(index))
     }
 
-    /// Adds a copy right below the original.
-    pub fn duplicate(&mut self, id: &str) -> Result {
-        let index = self.position(id)?;
-        let mut copy = self.game_mut(id)?.clone();
-        if copy.entry.source == Source::Official {
-            return Err(LibraryError::Official);
+    /// A copy with its own id and name, to be put right below the original with [`Self::add_below`].
+    pub fn copy_of(&mut self, id: &str) -> Result<Game> {
+        let mut copy = self.idle_mut(id)?.clone();
+        if copy.source == Source::Official || !copy.installed {
+            return Err(Error::Refused(format!("{id:?} cannot be duplicated")));
         }
-        if copy.status != Status::Ready {
-            return Err(LibraryError::WrongStatus(id.into()));
-        }
-        let original = copy.entry.clone();
-        for n in 2_u32.. {
-            copy.entry.id = format!("{}-{n}", original.id);
-            copy.entry.name = format!("{} ({n})", original.name);
-            let taken = |g: &Game| g.entry.id == copy.entry.id || g.entry.name == copy.entry.name;
-            if !self.games.iter().any(taken) {
-                break;
-            }
-        }
-        self.games.insert(index + 1, copy);
-        Ok(())
+        let names = (2_u32..).map(|n| format!("{} ({n})", copy.name));
+        let mut free = names.filter(|name| !self.games.iter().any(|g| g.name == *name));
+        copy.name = free.next().unwrap_or_default();
+        copy.id = self.free_id(&copy.name);
+        copy.problem = None;
+        Ok(copy)
     }
 
-    pub fn toggle_mod(&mut self, id: &str, mod_id: &str) -> Result {
-        for m in &mut self.game_mut(id)?.mods {
-            if m.id == mod_id {
-                m.enabled = !m.enabled;
-            }
-        }
-        Ok(())
-    }
-
-    /// Moves every mod with a newer version to it.
-    pub fn update_mods(&mut self, id: &str) -> Result {
-        for m in &mut self.game_mut(id)?.mods {
-            if let Some(version) = m.update.take() {
-                m.version = version;
-            }
-        }
-        Ok(())
+    pub fn add_below(&mut self, id: &str, game: Game) {
+        let index = self.position(id).map_or(self.games.len(), |i| i + 1);
+        self.games.insert(index, game);
     }
 }
 
@@ -244,126 +228,85 @@ impl Library {
 mod tests {
     use super::*;
 
-    fn entry(id: &str, source: Source) -> Entry {
-        Entry {
-            id: id.into(),
-            name: id.into(),
-            source,
-            version: "1.21.1".into(),
-            cover: None,
-        }
+    fn game(id: &str, source: Source) -> Game {
+        let mut game = Game::new(id, id, source, 4);
+        game.installed = true;
+        game.status = Status::Ready;
+        game
     }
 
-    /// VEYRA and one game called `a`.
     fn library() -> Library {
-        Library::new(vec![
-            Game::new(entry(OFFICIAL_ID, Source::Official), 4),
-            Game::new(entry("a", Source::Modrinth), 4),
-        ])
-    }
-
-    fn status(library: &Library, id: &str) -> Option<Status> {
-        let game = library.games().iter().find(|g| g.entry.id == id);
-        game.map(|g| g.status)
+        let official = game(OFFICIAL_ID, Source::Official);
+        Library::new(vec![game("a", Source::Modrinth)], official)
     }
 
     fn names(library: &Library) -> Vec<&str> {
-        let games = library.games().iter();
-        games.map(|g| g.entry.name.as_str()).collect()
+        library.games().iter().map(|g| g.name.as_str()).collect()
     }
 
     #[test]
-    fn installing_adds_the_game_at_the_end_and_finishes_as_ready() {
+    fn the_official_game_is_always_first_and_never_removed_or_duplicated() {
+        let mut saved = game(OFFICIAL_ID, Source::Official);
+        saved.memory_gb = 9;
+        let fresh = Game::new(OFFICIAL_ID, "VEYRA", Source::Official, 4);
+        let mut lib = Library::new(vec![game("a", Source::Modrinth), saved], fresh);
+        assert_eq!(names(&lib), [OFFICIAL_ID, "a"]);
+        assert_eq!(lib.games().first().map(|g| g.memory_gb), Some(9));
+        assert!(lib.remove(OFFICIAL_ID).is_err());
+        assert!(lib.copy_of(OFFICIAL_ID).is_err());
+    }
+
+    #[test]
+    fn saved_games_come_back_idle() -> Result {
+        let mut running = game("a", Source::Modrinth);
+        running.status = Status::Running;
+        running.problem = Some("crash");
+        let json = serde_json::to_string(&[running]).map_err(Error::format("test"))?;
+        let saved = serde_json::from_str(&json).map_err(Error::format("test"))?;
+        let lib = Library::new(saved, game(OFFICIAL_ID, Source::Official));
+        assert_eq!(lib.get("a")?, &game("a", Source::Modrinth));
+        Ok(())
+    }
+
+    #[test]
+    fn a_busy_game_is_not_removed_or_duplicated() -> Result {
         let mut lib = library();
-        assert_eq!(lib.install(entry("b", Source::CurseForge), 6), Ok(()));
-        assert_eq!(names(&lib), [OFFICIAL_ID, "a", "b"]);
-        assert_eq!(status(&lib, "b"), Some(Status::Installing { percent: 0 }));
-        assert_eq!(lib.advance("b", 99), Ok(()));
-        assert_eq!(status(&lib, "b"), Some(Status::Installing { percent: 99 }));
-        assert_eq!(lib.advance("b", 255), Ok(()));
-        assert_eq!(status(&lib, "b"), Some(Status::Ready));
-    }
-
-    #[test]
-    fn the_same_pack_is_not_installed_twice() {
-        let mut lib = library();
-        assert_eq!(
-            lib.install(entry("a", Source::Modrinth), 4),
-            Err(LibraryError::AlreadyInstalled("a".into()))
-        );
-        assert_eq!(lib, library());
-    }
-
-    #[test]
-    fn a_failed_download_resumes_where_it_stopped() {
-        let mut lib = Library::default();
-        assert_eq!(lib.install(entry("b", Source::Modrinth), 4), Ok(()));
-        assert_eq!(lib.advance("b", 43), Ok(()));
-        assert_eq!(lib.fail("b"), Ok(()));
-        assert!(lib.advance("b", 10).is_err());
-        assert_eq!(status(&lib, "b"), Some(Status::Failed { percent: 43 }));
-        assert_eq!(lib.retry("b"), Ok(()));
-        assert_eq!(status(&lib, "b"), Some(Status::Installing { percent: 43 }));
-    }
-
-    #[test]
-    fn a_game_is_playable_only_when_ready() {
-        let mut lib = library();
-        assert_eq!(lib.play("a"), Ok(()));
-        assert_eq!(lib.play("a"), Err(LibraryError::WrongStatus("a".into())));
-        assert_eq!(lib.stop("a"), Ok(()));
-        assert_eq!(status(&lib, "a"), Some(Status::Ready));
-        assert_eq!(lib.install(entry("b", Source::Modrinth), 4), Ok(()));
-        assert_eq!(lib.play("b"), Err(LibraryError::WrongStatus("b".into())));
-        assert_eq!(lib.play("x"), Err(LibraryError::UnknownGame("x".into())));
-    }
-
-    #[test]
-    fn the_official_game_is_never_removed_or_duplicated() {
-        let mut lib = library();
-        assert_eq!(lib.remove(OFFICIAL_ID), Err(LibraryError::Official));
-        assert_eq!(lib.duplicate(OFFICIAL_ID), Err(LibraryError::Official));
-        assert_eq!(lib, library());
-    }
-
-    #[test]
-    fn a_running_game_is_not_removed() {
-        let mut lib = library();
-        assert_eq!(lib.play("a"), Ok(()));
-        assert_eq!(lib.remove("a"), Err(LibraryError::WrongStatus("a".into())));
-        assert_eq!(lib.stop("a"), Ok(()));
-        assert_eq!(lib.remove("a"), Ok(()));
+        for status in [Status::Running, Status::Installing { percent: None }] {
+            lib.get_mut("a")?.status = status;
+            assert!(matches!(lib.remove("a"), Err(Error::Busy)));
+            assert!(matches!(lib.copy_of("a"), Err(Error::Busy)));
+        }
+        lib.get_mut("a")?.status = Status::Ready;
+        assert_eq!(lib.remove("a")?.id, "a");
         assert_eq!(names(&lib), [OFFICIAL_ID]);
+        Ok(())
     }
 
     #[test]
-    fn copies_sit_below_the_original_with_their_own_id_and_name() {
+    fn copies_sit_below_the_original_with_their_own_id_and_name() -> Result {
         let mut lib = library();
-        assert_eq!(lib.duplicate("a"), Ok(()));
-        assert_eq!(lib.duplicate("a"), Ok(()));
-        assert_eq!(names(&lib), [OFFICIAL_ID, "a", "a (3)", "a (2)"]);
-        assert!(lib.contains("a-2") && lib.contains("a-3"));
+        lib.add(game("z", Source::Mojang))?;
+        for _ in 0..2 {
+            let copy = lib.copy_of("a")?;
+            lib.add_below("a", copy);
+        }
+        assert_eq!(names(&lib), [OFFICIAL_ID, "a", "a (3)", "a (2)", "z"]);
+        let ids: std::collections::HashSet<_> = lib.games().iter().map(|g| &g.id).collect();
+        assert_eq!(ids.len(), 5);
+        Ok(())
     }
 
     #[test]
-    fn updating_mods_only_touches_the_ones_with_a_newer_version() {
-        let sample = |id: &str, version: &str, update: Option<&str>| Mod {
-            id: id.into(),
-            name: id.into(),
-            version: version.into(),
-            enabled: true,
-            update: update.map(Into::into),
-        };
-        let mut game = Game::new(entry("a", Source::Modrinth), 4);
-        game.mods = vec![sample("x", "1", Some("2")), sample("y", "5", None)];
-        let mut lib = Library::new(vec![game]);
-        assert_eq!(lib.update_mods("a"), Ok(()));
-        assert_eq!(lib.toggle_mod("a", "y"), Ok(()));
-        let mut off = sample("y", "5", None);
-        off.enabled = false;
-        assert_eq!(
-            lib.games().first().map(|g| g.mods.clone()),
-            Some(vec![sample("x", "2", None), off])
-        );
+    fn ids_are_safe_folder_names_and_never_repeat() -> Result {
+        let mut lib = library();
+        assert_eq!(lib.free_id("Fabulously Optimized!"), "fabulously-optimized");
+        assert_eq!(lib.free_id("../../Añadir"), "a-adir");
+        assert_eq!(lib.free_id("CON"), "game-con");
+        assert_eq!(lib.free_id("日本"), "game");
+        assert_eq!(lib.free_id(OFFICIAL_ID), "veyra-2");
+        lib.add(game("veyra-2", Source::Modrinth))?;
+        assert_eq!(lib.free_id("Veyra"), "veyra-3");
+        assert!(lib.free_id(&"long ".repeat(50)).len() <= 40);
+        Ok(())
     }
 }

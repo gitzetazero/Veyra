@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Launcher preferences, kept in a small JSON file.
 
-use std::{fs, io, path::Path};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::options::is_valid_language_code;
+use crate::{error::Result, files, options::is_valid_language_code};
 
 /// Memory a game may be given, in GB.
 pub const MEMORY_GB: std::ops::RangeInclusive<u8> = 1..=64;
@@ -39,69 +39,46 @@ impl Settings {
     }
 
     /// Reads the file. A missing file gives the defaults.
-    pub fn load(path: &Path) -> io::Result<Self> {
-        match fs::read(path) {
-            Ok(bytes) => Ok(serde_json::from_slice::<Self>(&bytes)?.sanitized()),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(err) => Err(err),
-        }
-    }
-
-    /// Writes a new file and then swaps it in, so a crash halfway never leaves a broken one.
-    pub fn save(&self, path: &Path) -> io::Result<()> {
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let new = path.with_extension("json.new");
-        fs::write(&new, serde_json::to_vec_pretty(self)?)?;
-        fs::rename(&new, path)
+    pub fn load(path: &Path) -> Result<Self> {
+        Ok(files::read_json::<Self>(path)?
+            .unwrap_or_default()
+            .sanitized())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
-
-    /// A folder of its own for each test, removed when it ends.
-    struct TempFolder(PathBuf);
-    impl TempFolder {
-        fn new(name: &str) -> Self {
-            let id = std::process::id();
-            Self(std::env::temp_dir().join(format!("veyra-settings-{name}-{id}")))
-        }
-    }
-    impl Drop for TempFolder {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
 
     #[test]
-    fn saves_and_loads_replacing_the_previous_file() -> io::Result<()> {
-        let folder = TempFolder::new("roundtrip");
+    fn saves_and_loads_replacing_the_previous_file() -> Result {
+        let folder = files::testing::TempFolder::new("settings");
         let path = folder.0.join("settings.json");
         assert_eq!(Settings::load(&path)?, Settings::default());
-        Settings::default().save(&path)?;
+        files::write_json(&path, &Settings::default())?;
         let changed = Settings {
             language: Some("es_es".into()),
             memory_gb: 8,
             hide_while_playing: false,
         };
-        changed.save(&path)?;
+        files::write_json(&path, &changed)?;
         assert_eq!(Settings::load(&path)?, changed);
-        assert_eq!(fs::read_dir(&folder.0)?.count(), 1);
+        assert_eq!(
+            std::fs::read_dir(&folder.0)
+                .map(Iterator::count)
+                .unwrap_or(0),
+            1
+        );
         Ok(())
     }
 
     #[test]
-    fn a_broken_file_is_an_error_and_odd_values_are_replaced() -> io::Result<()> {
-        let folder = TempFolder::new("broken");
-        fs::create_dir_all(&folder.0)?;
+    fn a_broken_file_is_an_error_and_odd_values_are_replaced() -> Result {
+        let folder = files::testing::TempFolder::new("settings-broken");
         let path = folder.0.join("settings.json");
-        fs::write(&path, "{ nope")?;
+        files::write(&path, b"{ nope")?;
         assert!(Settings::load(&path).is_err());
-        fs::write(&path, r#"{ "language": "en_us\nfov:2", "memoryGb": 0 }"#)?;
+        files::write(&path, br#"{ "language": "en_us\nfov:2", "memoryGb": 0 }"#)?;
         let expected = Settings {
             memory_gb: 1,
             ..Settings::default()

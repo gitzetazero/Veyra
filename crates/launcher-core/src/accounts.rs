@@ -3,9 +3,9 @@
 //!
 //! Offline accounts can only be added by someone who has signed in with a Microsoft account that owns Minecraft.
 
-use serde::{Serialize, Serializer, ser::SerializeStruct};
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AccountKind {
     /// Microsoft account that owns Minecraft. Ownership is checked while signing in.
@@ -14,7 +14,7 @@ pub enum AccountKind {
     Offline,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Account {
     pub id: String,
     pub name: String,
@@ -43,6 +43,15 @@ pub struct Accounts {
 }
 
 impl Accounts {
+    /// The saved accounts. An unknown `active` one falls back to the first.
+    pub fn new(list: Vec<Account>, active: Option<&str>) -> Self {
+        let active = list.iter().position(|a| Some(a.id.as_str()) == active);
+        Self {
+            list,
+            active: active.unwrap_or(0),
+        }
+    }
+
     pub fn list(&self) -> &[Account] {
         &self.list
     }

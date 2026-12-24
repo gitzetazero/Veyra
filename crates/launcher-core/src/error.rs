@@ -3,6 +3,8 @@
 
 use std::{io, path::Path};
 
+use crate::accounts::AccountError;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("cancelled")]
@@ -30,6 +32,14 @@ pub enum Error {
     Xbox(String),
     #[error("the system's password store failed: {0}")]
     Vault(String),
+    #[error(transparent)]
+    Account(#[from] AccountError),
+    /// The game is running or being installed.
+    #[error("the game is busy")]
+    Busy,
+    /// Something the UI should not have asked for.
+    #[error("{0}")]
+    Refused(String),
 }
 
 pub type Result<T = ()> = std::result::Result<T, Error>;
@@ -48,6 +58,10 @@ impl Error {
             Self::NotOwned => "notOwned",
             Self::Xbox(_) => "xbox",
             Self::Vault(_) => "vault",
+            Self::Account(AccountError::NeedsPremium) => "needsPremium",
+            Self::Account(AccountError::InvalidName) => "invalidName",
+            Self::Account(AccountError::NameTaken) => "nameTaken",
+            Self::Account(AccountError::Unknown) | Self::Busy | Self::Refused(_) => "failed",
         }
     }
 

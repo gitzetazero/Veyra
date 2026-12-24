@@ -1,36 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The search field: finds games by name, or reads a pasted modpack link.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use url::Url;
 
-use crate::library::{Entry, Library, Source};
-
-/// Which catalogue to look in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SourceFilter {
-    All,
-    Modrinth,
-    CurseForge,
-}
-
-impl SourceFilter {
-    fn allows(self, source: Source) -> bool {
-        match self {
-            Self::All => true,
-            Self::Modrinth => source == Source::Modrinth,
-            Self::CurseForge => source == Source::CurseForge,
-        }
-    }
-}
+use crate::{
+    error::Result,
+    library::{Entry, Library, Source},
+    modrinth,
+    net::Http,
+};
 
 /// What the entries in [`Results::found`] are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Nothing typed yet: the whole catalogue.
+    /// Nothing typed yet: the most popular modpacks.
     Browse,
     /// Matches for the typed text.
     Matches,
@@ -53,47 +39,61 @@ pub struct Results {
     pub found: Vec<Found>,
 }
 
-/// Searches the player's games and the catalogue. Installed games that match are only listed as the player's.
-pub fn search(library: &Library, catalog: &[Entry], query: &str, filter: SourceFilter) -> Results {
-    let with_state = |entry: &Entry| Found {
-        installed: library.contains(&entry.id),
-        entry: entry.clone(),
+/// Searches the player's games and Modrinth. `library` is a copy: searching takes time.
+pub fn search(http: &Http, library: &Library, query: &str) -> Result<Results> {
+    let (kind, found) = match parse_pack_link(query) {
+        Some(slug) => (Kind::Link, vec![modrinth::pack(http, &slug)?]),
+        None => {
+            let kind = if query.trim().is_empty() {
+                Kind::Browse
+            } else {
+                Kind::Matches
+            };
+            let mut found = modrinth::search_packs(http, query.trim())?;
+            let minecraft = minecraft();
+            if matches(&minecraft.name, query) {
+                found.insert(0, minecraft);
+            }
+            (kind, found)
+        }
     };
-    if let Some(entry) = resolve_link(catalog, query) {
-        return Results {
-            kind: Kind::Link,
-            mine: Vec::new(),
-            found: vec![with_state(&entry)],
-        };
-    }
+    Ok(arrange(library, query, kind, found))
+}
 
-    let words = words(query);
-    let browsing = words.is_empty();
-    let mine = library.games().iter().map(|g| &g.entry);
-    let mine = mine.filter(|e| !browsing && matches(&e.name, &words));
-    let found = catalog
-        .iter()
-        .filter(|e| filter.allows(e.source) && matches(&e.name, &words))
-        .map(with_state)
-        .filter(|f| browsing || !f.installed);
+/// Installed games that match are only listed as the player's.
+fn arrange(library: &Library, query: &str, kind: Kind, found: Vec<Entry>) -> Results {
+    let games = library.games().iter();
+    let mine = games.filter(|g| kind == Kind::Matches && matches(&g.name, query));
+    let mine: Vec<String> = mine.map(|g| g.id.clone()).collect();
+    let installed = |entry: &Entry| {
+        let mut games = library.games().iter();
+        games.any(|g| match entry.source {
+            Source::Mojang => g.source == Source::Mojang,
+            _ => g.project.as_ref() == Some(&entry.id),
+        })
+    };
+    let found = found.into_iter().map(|entry| Found {
+        installed: installed(&entry),
+        entry,
+    });
     Results {
-        kind: if browsing {
-            Kind::Browse
-        } else {
-            Kind::Matches
-        },
-        mine: mine.map(|e| e.id.clone()).collect(),
-        found: found.collect(),
+        kind,
+        mine,
+        found: found
+            .filter(|f| kind != Kind::Matches || !f.installed)
+            .collect(),
     }
 }
 
-/// The modpack a pasted link points to, with its catalogue details when it has them.
-pub fn resolve_link(catalog: &[Entry], link: &str) -> Option<Entry> {
-    let linked = parse_pack_link(link)?;
-    let known = catalog
-        .iter()
-        .find(|e| e.id == linked.id && e.source == linked.source);
-    Some(known.cloned().unwrap_or(linked))
+/// Minecraft on its own, without mods.
+pub fn minecraft() -> Entry {
+    Entry {
+        id: String::new(),
+        name: "Minecraft".into(),
+        source: Source::Mojang,
+        author: "Mojang".into(),
+        cover: None,
+    }
 }
 
 /// Lower case, without accents.
@@ -102,167 +102,104 @@ fn fold(text: &str) -> String {
     base.to_lowercase()
 }
 
-fn words(query: &str) -> Vec<String> {
-    fold(query).split_whitespace().map(Into::into).collect()
-}
-
-/// Whether the name has every word, in any order.
-fn matches(name: &str, words: &[String]) -> bool {
+/// Whether the name has every word of the query, in any order.
+fn matches(name: &str, query: &str) -> bool {
     let name = fold(name);
-    words.iter().all(|w| name.contains(w.as_str()))
+    fold(query).split_whitespace().all(|w| name.contains(w))
 }
 
-/// Reads a modpack page link from Modrinth or CurseForge. Any other text or site gives `None`.
-pub fn parse_pack_link(text: &str) -> Option<Entry> {
+/// Reads the link to a modpack's page on Modrinth. Any other text or site gives `None`.
+pub fn parse_pack_link(text: &str) -> Option<String> {
     let url = Url::parse(text.trim()).ok()?;
-    if url.scheme() != "https" {
+    if url.scheme() != "https" || !matches!(url.host_str()?, "modrinth.com" | "www.modrinth.com") {
         return None;
     }
-    let host = url.host_str()?;
     let path: Vec<&str> = url.path_segments()?.collect();
-    let (source, slug) = match (host.strip_prefix("www.").unwrap_or(host), path.as_slice()) {
-        ("modrinth.com", ["modpack", slug, ..]) => (Source::Modrinth, *slug),
-        ("curseforge.com", ["minecraft", "modpacks", slug, ..]) => (Source::CurseForge, *slug),
-        _ => return None,
-    };
-    let safe = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-    if slug.len() > 64 || !slug.chars().all(safe) {
+    let ["modpack", slug, ..] = path.as_slice() else {
         return None;
-    }
-    let name = title(slug);
-    (!name.is_empty()).then(|| Entry {
-        id: slug.to_ascii_lowercase(),
-        name,
-        source,
-        version: String::new(),
-        cover: None,
-    })
-}
-
-/// `fabulously-optimized` → `Fabulously Optimized`, until the real name is known.
-fn title(slug: &str) -> String {
-    let words = slug.split(['-', '_']).filter_map(|word| {
-        let mut chars = word.chars();
-        let first = chars.next()?;
-        Some(format!("{}{}", first.to_ascii_uppercase(), chars.as_str()))
-    });
-    words.collect::<Vec<_>>().join(" ")
+    };
+    let safe = |c: char| c.is_ascii_alphanumeric() || "-_!.".contains(c);
+    let valid = !slug.is_empty() && slug.len() <= 64 && slug.chars().all(safe);
+    valid.then(|| (*slug).to_owned())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::Game;
+    use crate::library::{Game, OFFICIAL_ID};
 
-    fn entry(name: &str, source: Source) -> Entry {
+    fn entry(name: &str) -> Entry {
         Entry {
             id: name.to_lowercase(),
             name: name.into(),
-            source,
-            version: String::new(),
+            source: Source::Modrinth,
+            author: String::new(),
             cover: None,
         }
     }
 
-    /// Runs a search with SkyFactory 4 installed and returns (kind, own games, found names).
-    fn run(query: &str, filter: SourceFilter) -> (Kind, Vec<String>, Vec<(String, bool)>) {
-        let sky = entry("SkyFactory 4", Source::CurseForge);
-        let library = Library::new(vec![Game::new(sky.clone(), 4)]);
-        let catalog = [
-            entry("Skyblock", Source::Modrinth),
-            entry("Montaña Épica", Source::CurseForge),
-            sky,
-        ];
-        let results = search(&library, &catalog, query, filter);
+    /// Arranges two results with `Sky` installed: (own games, found names and whether they are installed).
+    fn run(query: &str, kind: Kind) -> (Vec<String>, Vec<(String, bool)>) {
+        let mut sky = Game::new("sky-id", "Sky", Source::Modrinth, 4);
+        sky.project = Some("sky".into());
+        let official = Game::new(OFFICIAL_ID, "VEYRA", Source::Official, 4);
+        let library = Library::new(vec![sky], official);
+        let results = arrange(
+            &library,
+            query,
+            kind,
+            vec![minecraft(), entry("Sky"), entry("Skyblock")],
+        );
         let found = results
             .found
             .into_iter()
             .map(|f| (f.entry.name, f.installed));
-        (results.kind, results.mine, found.collect())
+        (results.mine, found.collect())
     }
 
     #[test]
-    fn an_empty_query_browses_the_catalogue() {
-        let (kind, mine, found) = run("  ", SourceFilter::All);
-        assert_eq!((kind, mine.len(), found.len()), (Kind::Browse, 0, 3));
-        assert_eq!(found.last(), Some(&("SkyFactory 4".into(), true)));
-    }
-
-    #[test]
-    fn matches_split_into_own_games_and_the_rest() {
-        let (kind, mine, found) = run("SKY", SourceFilter::All);
-        assert_eq!(kind, Kind::Matches);
-        assert_eq!(mine, ["skyfactory 4"]);
-        assert_eq!(found, [("Skyblock".into(), false)]);
+    fn browsing_shows_what_is_installed_and_matches_split_it() {
+        let all = [
+            ("Minecraft".into(), false),
+            ("Sky".into(), true),
+            ("Skyblock".into(), false),
+        ];
+        assert_eq!(run("", Kind::Browse), (Vec::new(), all.into()));
+        let rest = [("Minecraft".into(), false), ("Skyblock".into(), false)];
+        assert_eq!(
+            run("SKY", Kind::Matches),
+            (vec!["sky-id".into()], rest.into())
+        );
     }
 
     #[test]
     fn case_accents_and_word_order_do_not_matter() {
-        assert_eq!(run("epica MONTANA", SourceFilter::All).2.len(), 1);
-        assert_eq!(run("4 sky", SourceFilter::All).1.len(), 1);
-        assert_eq!(run("nope", SourceFilter::All).2.len(), 0);
+        assert!(matches("Montaña Épica", "epica MONTANA"));
+        assert!(!matches("Montaña Épica", "epica mar"));
     }
 
     #[test]
-    fn the_filter_limits_the_catalogue() {
-        let modrinth = run("", SourceFilter::Modrinth).2;
-        assert_eq!(modrinth, [("Skyblock".into(), false)]);
-        assert_eq!(run("", SourceFilter::CurseForge).2.len(), 2);
-    }
-
-    #[test]
-    fn a_link_gives_only_that_modpack() {
-        let link = "https://modrinth.com/modpack/skyblock";
-        let (kind, mine, found) = run(link, SourceFilter::CurseForge);
-        assert_eq!((kind, mine.len()), (Kind::Link, 0));
-        assert_eq!(found, [("Skyblock".into(), false)]);
-    }
-
-    #[test]
-    fn a_link_uses_the_catalogue_details_of_the_same_source() {
-        let mut known = entry("RLCraft", Source::CurseForge);
-        known.version = "1.12.2".into();
-        let catalog = [known.clone()];
-        let resolve = |link| resolve_link(&catalog, link);
+    fn reads_only_modrinth_modpack_links() {
+        let read = parse_pack_link;
         assert_eq!(
-            resolve("https://www.curseforge.com/minecraft/modpacks/rlcraft"),
-            Some(known)
-        );
-        let other = resolve("https://modrinth.com/modpack/rlcraft");
-        assert_eq!(other.map(|e| e.name), Some("Rlcraft".into()));
-    }
-
-    #[test]
-    fn reads_modpack_links() {
-        let read = |link| parse_pack_link(link).map(|e| (e.id, e.name, e.source));
-        assert_eq!(
-            read(" https://modrinth.com/modpack/Fabulously-Optimized "),
-            Some((
-                "fabulously-optimized".into(),
-                "Fabulously Optimized".into(),
-                Source::Modrinth
-            ))
+            read(" https://modrinth.com/modpack/Fo ").as_deref(),
+            Some("Fo")
         );
         assert_eq!(
-            read("https://www.curseforge.com/minecraft/modpacks/rlcraft/files/1"),
-            Some(("rlcraft".into(), "Rlcraft".into(), Source::CurseForge))
+            read("https://www.modrinth.com/modpack/fo/version/1").as_deref(),
+            Some("fo")
         );
-    }
-
-    #[test]
-    fn rejects_other_links() {
         for bad in [
-            "rlcraft",
+            "fo",
             "http://modrinth.com/modpack/a",
             "https://modrinth.com/mod/sodium",
             "https://modrinth.com/modpack/",
-            "https://modrinth.com/modpack/--",
             "https://modrinth.com.evil.test/modpack/a",
             "https://evil.test/https://modrinth.com/modpack/a",
             "https://modrinth.com/modpack/%2e%2e%2fa",
-            "https://www.curseforge.com/minecraft/mc-mods/jei",
+            "https://www.curseforge.com/minecraft/modpacks/rlcraft",
         ] {
-            assert_eq!(parse_pack_link(bad), None, "{bad}");
+            assert_eq!(read(bad), None, "{bad}");
         }
     }
 }

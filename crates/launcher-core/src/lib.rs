@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! VEYRA launcher core: everything the launcher does, apart from drawing it.
-//! Planned modules: `paths`, `net` (downloader), `log`, `install`, `java`, `integrity`, `launch`.
 #![forbid(unsafe_code)]
 
 pub mod accounts;
 pub mod error;
 pub mod files;
+pub mod install;
+pub mod launch;
+pub mod launcher;
 pub mod library;
+pub mod loader;
+pub mod microsoft;
 pub mod minecraft;
+pub mod modrinth;
+pub mod mods;
 pub mod net;
+pub mod official;
 pub mod options;
 pub mod search;
 pub mod settings;
+pub mod skin;
+pub mod vault;
+pub mod worlds;
