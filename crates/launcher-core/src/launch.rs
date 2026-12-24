@@ -214,7 +214,7 @@ pub fn ask_to_close(pid: u32, force: bool) {
 /// before 1.13 without a window but still running. Returns whether there was any window.
 #[cfg(windows)]
 #[expect(unsafe_code, reason = "Windows has no safe way to do it")]
-fn close_windows(pid: u32) -> bool {
+pub(crate) fn close_windows(pid: u32) -> bool {
     use std::ptr::null;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         FindWindowExW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SC_CLOSE,

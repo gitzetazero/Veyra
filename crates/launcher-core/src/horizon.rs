@@ -13,6 +13,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(windows)]
+use crate::launch::close_windows;
 use crate::{
     error::{Error, Result},
     files::{self, Folders},
@@ -330,14 +332,58 @@ impl Horizon {
     }
 }
 
-/// Asks a command and everything it started, like the game, to close. `force` ends them at once.
+/// Asks the game that a command started to close, as its window's close button does. Without a window there is no
+/// world open yet, so then, or with `force`, the command and everything it started end at once.
 pub fn close(pid: u32, force: bool) {
+    // Not `taskkill` without `/F`: it refuses because the game has a console host of its own.
+    #[cfg(windows)]
+    if !force {
+        let mut asked = false;
+        for child in children(pid) {
+            asked |= close_windows(child);
+        }
+        if asked {
+            return;
+        }
+    }
     let mut command = Command::new("taskkill");
-    command.args(["/T", "/PID", &pid.to_string()]);
-    command.args(force.then_some("/F"));
+    command.args(["/F", "/T", "/PID", &pid.to_string()]);
     hide_console(&mut command);
     // If it fails, it had already ended.
     let _ = command.stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+/// The processes that a process started and are still running.
+#[cfg(windows)]
+#[expect(unsafe_code, reason = "Windows has no safe way to do it")]
+fn children(pid: u32) -> Vec<u32> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+        System::Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+            TH32CS_SNAPPROCESS,
+        },
+    };
+    let mut found = Vec::new();
+    // SAFETY: the snapshot is only used after checking it and is closed once. `PROCESSENTRY32W` is plain numbers, for
+    // which zero is valid, and says its own size, as Windows asks.
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return found;
+        }
+        let mut process: PROCESSENTRY32W = std::mem::zeroed();
+        process.dwSize = u32::try_from(size_of::<PROCESSENTRY32W>()).unwrap_or_default();
+        let mut more = Process32FirstW(snapshot, &raw mut process) != 0;
+        while more {
+            if process.th32ParentProcessID == pid {
+                found.push(process.th32ProcessID);
+            }
+            more = Process32NextW(snapshot, &raw mut process) != 0;
+        }
+        CloseHandle(snapshot);
+    }
+    found
 }
 
 /// The code to sign in, in what Horizon prints: `…in a browser and enter the code ABCD1234`.
@@ -352,6 +398,22 @@ fn code_in(printed: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn finds_what_a_process_started() -> std::io::Result<()> {
+        // It waits for a key that never comes.
+        let mut child = Command::new("cmd")
+            .args(["/C", "pause"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()?;
+        let found = children(std::process::id());
+        child.kill()?;
+        child.wait()?;
+        assert!(found.contains(&child.id()));
+        Ok(())
+    }
 
     #[test]
     fn finds_the_newest_launcher_among_the_releases() -> Result {
