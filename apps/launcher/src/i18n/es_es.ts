@@ -86,7 +86,7 @@ export const es_es: Messages = {
   'horizon.page': 'Web de Horizon',
   'horizon.signIn': 'Inicia sesión en Horizon',
   'horizon.signInHelp':
-    'Horizon usa su propia sesión y solo te la pide una vez. Entra en la página que se ha abierto. Si te pide un código, escribe este:',
+    'Horizon usa su propia sesión y solo te la pide una vez. Escribe este código en la página que se ha abierto:',
 
   'settings.title': 'Ajustes',
   'settings.language': 'Idioma',
@@ -106,7 +106,7 @@ export const es_es: Messages = {
   'account.name': 'Nombre de jugador',
   'account.add': 'Añadir',
   'account.remove': 'Quitar {name}',
-  'account.code': 'Inicia sesión en la página que se ha abierto. Si te pide un código, escribe este:',
+  'account.code': 'Escribe este código en la página que se ha abierto y después inicia sesión:',
   'account.copy': 'Copiar código',
 
   'error.failed': 'No se ha podido hacer. Vuelve a intentarlo.',

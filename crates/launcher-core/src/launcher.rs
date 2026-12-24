@@ -637,7 +637,7 @@ impl Launcher {
         let signed_in = horizon.sign_in(job, |code| {
             // Only fails if the window is gone.
             let _ = set_code(Some(code.into()));
-            (self.notify)(Event::Open(&microsoft::page_for(code)));
+            (self.notify)(Event::Open(microsoft::PAGE));
         });
         set_code(None)?;
         signed_in?;
@@ -780,7 +780,7 @@ impl Launcher {
             data.state.sign_in_problem = None;
             Ok(())
         })?;
-        (self.notify)(Event::Open(&code.url()));
+        (self.notify)(Event::Open(microsoft::PAGE));
         let launcher = Arc::clone(self);
         thread::spawn(move || {
             let result = microsoft::wait_for_code(&launcher.http, launcher.client_id, &code, &job);

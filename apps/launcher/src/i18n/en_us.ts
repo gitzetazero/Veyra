@@ -84,8 +84,7 @@ export const en_us = {
   'horizon.website': 'Visit playhorizon.dev',
   'horizon.page': 'Horizon website',
   'horizon.signIn': 'Sign in to Horizon',
-  'horizon.signInHelp':
-    'Horizon has its own sign-in, and only asks once. Use the page that has opened. If it asks for a code, type this one:',
+  'horizon.signInHelp': 'Horizon has its own sign-in, and only asks once. Type this code on the page that has opened:',
 
   'settings.title': 'Settings',
   'settings.language': 'Language',
@@ -105,7 +104,7 @@ export const en_us = {
   'account.name': 'Player name',
   'account.add': 'Add',
   'account.remove': 'Remove {name}',
-  'account.code': 'Sign in on the page that has opened. If it asks for a code, type this one:',
+  'account.code': 'Type this code on the page that has opened, then sign in:',
   'account.copy': 'Copy code',
 
   'error.failed': 'That did not work. Try again.',

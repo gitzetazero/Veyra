@@ -31,16 +31,9 @@ pub struct Code {
     interval: u64,
 }
 
-impl Code {
-    /// The page, with the code already typed.
-    pub fn url(&self) -> String {
-        page_for(&self.user_code)
-    }
-}
-
-pub fn page_for(code: &str) -> String {
-    format!("https://www.microsoft.com/link?otc={code}")
-}
+/// Where the player types the code. Links with the code inside (`?otc=`) end in Microsoft's "first party
+/// application" error.
+pub const PAGE: &str = "https://www.microsoft.com/link";
 
 /// Someone who has signed in and owns Minecraft.
 pub struct SignedIn {
