@@ -1,61 +1,60 @@
-# VEYRA
+# Veyra
 
-VEYRA is an open-source launcher and client for Minecraft: Java Edition.
+A minimal, compact, open-source launcher for Minecraft: Java Edition.
 
-> **Status: early development.** Nothing is playable yet.
+[**Download for Windows**](https://github.com/gitzetazero/Veyra/releases/latest)
 
-VEYRA is not affiliated with or endorsed by Mojang Studios or Microsoft. "Minecraft" is a trademark of Mojang Synergies AB.
+## What it does
 
-## Components
+- **VEYRA**, the official version: Minecraft 26.3 with Fabric, the VEYRA mod and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). Always first, one click to install.
+- **Minecraft** on its own, from 1.7.10 to the newest version.
+- **Modpacks from Modrinth**: search, paste a link or open a `.mrpack` file. Fabric, Quilt, Forge and NeoForge.
+- **[Horizon](https://playhorizon.dev)**, Minecraft rewritten in Rust by the Horizon Team. It is not installed unless you want it.
+- **Mods**: turn them on and off, add them and update them.
+- **Accounts**: switch between Premium and No Premium ones. Adding a No Premium account needs a Premium one first.
+- **Its own folder**: it never touches `.minecraft`. Everything is in `%LOCALAPPDATA%\dev.veyra.launcher`.
 
-| Path | What | Language | Licence |
-|---|---|---|---|
-| `client/` | Fabric mod for Minecraft 26.3 (`api`, `core`, `modules`) | Java 25 | GPL-3.0-only; `client/api` Apache-2.0 |
-| `crates/launcher-core/` | Launcher core: install, Java runtime, instances, integrity, launch, accounts | Rust | GPL-3.0-only |
-| `crates/manifest/` | Release manifest schema and signature verification | Rust | Apache-2.0 |
-| `tools/release/` | Release tooling: builds and signs the manifest | Go | GPL-3.0-only |
+No telemetry, no ads, no paid features.
 
-The launcher application (Tauri 2, Rust backend with a web UI) will live in `apps/launcher/`.
+Veyra is not affiliated with or endorsed by Mojang Studios, Microsoft, Modrinth or the Horizon Team. "Minecraft" is a trademark of Mojang Synergies AB.
 
-## Technical decisions
+## How it is made
 
-- **Minecraft 26.3, Fabric, Java 25, Mojang mappings.** The client renders only through Minecraft's rendering abstractions. Direct OpenGL calls are forbidden, and the build fails on them, because Minecraft is moving to Vulkan.
-- **Signed releases.** Each release publishes a `manifest.json` with SHA-256 hashes of every file and a detached Ed25519 signature. The launcher verifies both before every launch.
-- **Microsoft login.** VEYRA uses its own Microsoft Entra application, with the client ID taken from `VEYRA_MSA_CLIENT_ID` at build time; forks must register their own. Tokens are encrypted with a key held in the OS credential store and are never written in plain text. Releases with Microsoft login need Mojang/Microsoft to approve the application first.
-- **Official and custom modes.** Official instances must match the signed manifest. Custom instances can run anything and are labelled "Custom", with no penalty.
+Everything is done in Rust; the window is [Tauri](https://tauri.app) with a small React UI that only draws what Rust tells it.
 
-## What VEYRA does not do
+| Path | What | Licence |
+|---|---|---|
+| `crates/launcher-core/` | What the launcher does: downloads, Java, loaders, mods, accounts, starting games | GPL-3.0-only |
+| `apps/launcher/` | The desktop app: Tauri in `src-tauri/`, UI in `src/` | GPL-3.0-only |
+| `client/` | The VEYRA mod (Java). It does nothing visible yet | GPL-3.0-only; `client/api` Apache-2.0 |
+| `crates/manifest/`, `tools/release/` | Signed release manifests. Not in use yet | Apache-2.0; GPL-3.0-only |
 
-- **It is not anti-cheat.** Signing and integrity checks prove you run the files VEYRA published. They cannot stop anyone from modifying software on their own computer, and servers must not treat VEYRA as a guarantee about a player's client.
-- No kernel drivers, process scanning or obfuscation.
-- No telemetry.
-- No paid features.
+- Every file is checked against the hash its author publishes.
+- Sign-ins are encrypted with a key kept in the system's password store.
+- Your Microsoft password is only typed on Microsoft's page.
 
 ## Building
 
-Requirements: JDK 25, Rust (version in `rust-toolchain.toml`; on Windows also the Visual Studio C++ Build Tools), Go 1.27.
+You need Rust (the version in `rust-toolchain.toml`), Node.js LTS and pnpm. The VEYRA mod also needs JDK 25.
+
+```bash
+cargo test
+```
+
+```bash
+cd apps/launcher && pnpm install && pnpm tauri dev
+```
 
 ```bash
 cd client && ./gradlew build
 ```
 
-```bash
-cargo test --workspace
-```
-
-```bash
-cd tools/release && go test ./...
-```
+`VEYRA_HOME` keeps everything in another folder, to try things out. Forks must register their own Microsoft Entra application and set `VEYRA_MSA_CLIENT_ID` when building.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Licence
 
-- Launcher, tools, client core and modules: **GPL-3.0-only**
-- `client/api` and `crates/manifest`: **Apache-2.0**
-- Documentation: **CC-BY-4.0**
-- The VEYRA name and logo are not licensed. Forks are welcome, but must use their own name, logo, signing keys and Microsoft Entra application.
-
-See [LICENSE](LICENSE) and [REUSE.toml](REUSE.toml) for the mapping from paths to licences.
+[GPL-3.0-only](LICENSE), except for what the table above says. Documentation is CC-BY-4.0. [REUSE.toml](REUSE.toml) has the details. The VEYRA name and logo are not licensed: forks are welcome, with their own.

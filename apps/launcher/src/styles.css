@@ -1,0 +1,879 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* VEYRA launcher: one compact window, one neutral palette. White is reserved for the main action and what is on. */
+
+:root {
+  --bg: #1d1e20;
+  --field: #2a2c2e;
+  --raised: #2f3134;
+  --line: #303235;
+  --off: #4a4d50;
+  --text: #f0f0ef;
+  --muted: #a3a5a7;
+  --bad: #ff9c8f;
+  --radius: 7px;
+  --edge: 20px;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body,
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font:
+    15px/1.4 'Figtree Variable',
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: start;
+}
+
+button:not(:disabled),
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+h1:focus,
+.accounts:focus {
+  outline: none;
+}
+
+svg {
+  flex: none;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.bad {
+  color: var(--bad);
+}
+
+/* ---------- Window ---------- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 44px;
+  padding-inline-start: var(--edge);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+/* Lets the window be dragged from the logo too. */
+.brand svg {
+  pointer-events: none;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-inline-start: -6px;
+  padding-inline-end: 8px;
+}
+
+[dir='rtl'] .back svg {
+  transform: scaleX(-1);
+}
+
+.window-controls {
+  display: flex;
+  height: 100%;
+}
+
+.window-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  color: var(--muted);
+}
+
+.window-button:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.window-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.window-button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* On a large window the list keeps a readable width. */
+.content,
+.note,
+.footer {
+  width: 100%;
+  max-width: 680px;
+  margin-inline: auto;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+}
+
+.library,
+.game,
+.settings {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--off) transparent;
+}
+
+.note {
+  flex: none;
+  padding: 10px var(--edge);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  flex: none;
+  height: 52px;
+  padding-inline: var(--edge);
+  border-top: 1px solid var(--line);
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #c8c9ca;
+}
+
+.text-button:hover {
+  color: #fff;
+}
+
+/* ---------- Accounts ---------- */
+
+.account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Skins are 8 pixels wide, so 24 keeps them sharp. */
+.face {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+/* Opens upwards from the footer, lined up with it. */
+.accounts {
+  position: fixed;
+  inset: auto auto 58px;
+  inset-inline-start: max(12px, calc((100vw - 680px) / 2 + 12px));
+  width: 300px;
+  max-height: calc(100vh - 120px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+.account-list {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--off);
+}
+
+.account {
+  display: flex;
+}
+
+.account-main,
+.account-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 10px;
+  border-radius: var(--radius);
+}
+
+.account-main .account-name {
+  font-weight: 600;
+}
+
+.account-main .muted {
+  flex: none;
+}
+
+.account-main svg {
+  margin-inline-start: auto;
+}
+
+.account-remove {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+.account-main:hover,
+.account-remove:hover,
+.account-add:hover:not(:disabled) {
+  background: var(--off);
+  color: var(--text);
+}
+
+.account-main:hover .muted {
+  color: inherit;
+}
+
+.account-add:disabled {
+  color: var(--muted);
+}
+
+.accounts :focus-visible {
+  outline-offset: -2px;
+}
+
+.account-form {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+}
+
+.account-form input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.account-form .play {
+  padding-inline: 14px;
+}
+
+.account-help {
+  padding: 4px 10px 8px;
+  font-size: 13.5px;
+}
+
+.sign-in {
+  padding: 6px 10px 8px;
+}
+
+.sign-in-code {
+  display: block;
+  margin-block: 6px 2px;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  user-select: text;
+}
+
+.sign-in-actions {
+  display: flex;
+  margin-inline: -12px;
+}
+
+/* ---------- Buttons ---------- */
+
+.play {
+  flex: none;
+  height: 40px;
+  padding-inline: 20px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 650;
+  text-align: center;
+}
+
+.play:hover {
+  background: #fff;
+}
+
+.play-wide {
+  height: 48px;
+  margin: 18px var(--edge) 0;
+  font-size: 17px;
+}
+
+.row-action {
+  flex: none;
+  min-height: 36px;
+  padding-inline: 12px;
+  margin-inline-end: -12px;
+  border-radius: var(--radius);
+  font-weight: 550;
+}
+
+.row-action:hover:not(:disabled) {
+  background: var(--field);
+}
+
+.row-action:disabled {
+  color: var(--muted);
+}
+
+/* ---------- Your games and search ---------- */
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 40px;
+  margin: 4px var(--edge) 12px;
+  padding-inline-start: 12px;
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--muted);
+}
+
+.search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+}
+
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.search-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+
+.search-close:hover {
+  color: var(--text);
+}
+
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-end: var(--edge);
+}
+
+.list-head .text-button {
+  padding-block: 12px 6px;
+  font-size: 14px;
+}
+
+.list-title {
+  padding: 12px var(--edge) 6px;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.rows {
+  padding-inline: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  height: 62px;
+  padding-inline-end: 12px;
+  border-radius: var(--radius);
+}
+
+.row:hover,
+.row-featured {
+  background: var(--raised);
+}
+
+.row-featured {
+  height: 76px;
+}
+
+.row .row-action:hover {
+  background: var(--off);
+}
+
+.row .row-action {
+  margin-inline-end: -4px;
+}
+
+.row-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding-inline: 12px;
+  border-radius: var(--radius);
+}
+
+.row-main:focus-visible {
+  outline-offset: -2px;
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-text > * {
+  display: block;
+  font-size: 13.5px;
+}
+
+.row-text .row-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-featured .row-name {
+  font-size: 17px;
+}
+
+/* The action of a quiet row shows when the row is pointed at or focused. */
+@media (hover: hover) {
+  .row:not(:hover, :focus-within) .row-action-quiet {
+    opacity: 0;
+  }
+}
+
+.cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.cover-plain {
+  background: var(--text);
+  color: var(--bg);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.cover-plain svg {
+  width: 50%;
+}
+
+.row-featured .cover {
+  width: 52px;
+  height: 52px;
+}
+
+progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--off);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--off);
+}
+
+progress::-webkit-progress-value {
+  background: var(--text);
+}
+
+.empty {
+  padding: 18px var(--edge);
+  color: var(--muted);
+}
+
+/* ---------- One game ---------- */
+
+.game-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  padding: 8px var(--edge) 0;
+}
+
+.game-head .cover {
+  width: 68px;
+  height: 68px;
+  border-radius: 9px;
+  font-size: 30px;
+}
+
+.game-title {
+  min-width: 0;
+}
+
+.game-title h1 {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.version,
+.select {
+  border: 0;
+  border-radius: var(--radius);
+  background-color: var(--field);
+}
+
+.version {
+  flex: none;
+  height: 42px;
+  margin: 10px var(--edge) 0;
+  padding-inline: 12px;
+}
+
+.version:disabled {
+  color: var(--muted);
+}
+
+.select {
+  height: 36px;
+  padding-inline: 10px;
+}
+
+.select-long {
+  width: 180px;
+  text-overflow: ellipsis;
+}
+
+.tabs {
+  display: flex;
+  gap: 22px;
+  flex: none;
+  margin: 14px var(--edge) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  padding-block: 6px 10px;
+  color: var(--muted);
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 2px var(--text);
+}
+
+.mod,
+.option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-inline: var(--edge);
+  border-bottom: 1px solid var(--field);
+}
+
+.mod {
+  min-height: 48px;
+}
+
+.mod-name {
+  flex: 1;
+  font-weight: 550;
+}
+
+.mod-search {
+  margin: 12px var(--edge) 6px;
+}
+
+.mod-version {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mod-actions {
+  display: flex;
+  justify-content: space-between;
+  flex: none;
+  height: 48px;
+  padding-inline: var(--edge);
+  border-top: 1px solid var(--line);
+}
+
+.mod-actions .text-button {
+  color: var(--text);
+  font-weight: 550;
+}
+
+.mod-add {
+  margin-inline-start: auto;
+}
+
+.option {
+  min-height: 60px;
+  padding-block: 9px;
+}
+
+.option-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.option-text > * {
+  display: block;
+}
+
+.option-title {
+  font-weight: 550;
+}
+
+.switch {
+  appearance: none;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--off);
+  cursor: pointer;
+}
+
+.switch::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #c8c9ca;
+}
+
+.switch:checked {
+  background: var(--text);
+}
+
+.switch:checked::before {
+  margin-inline-start: 14px;
+  background: var(--bg);
+}
+
+.download {
+  padding: 22px var(--edge);
+}
+
+.game-problem {
+  flex: none;
+  padding: 10px var(--edge) 0;
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px var(--edge);
+  line-height: 1.5;
+}
+
+.about .row-action {
+  margin-inline-start: -12px;
+}
+
+.game-remove {
+  align-self: flex-start;
+  margin: 8px 8px 0;
+}
+
+.download-actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.download-actions .row-action:first-child {
+  margin-inline-start: -12px;
+}
+
+.download-actions .row-action {
+  min-height: 40px;
+}
+
+/* ---------- Settings and dialogs ---------- */
+
+.settings-title {
+  flex: none;
+  padding: 8px var(--edge) 10px;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.about {
+  padding: 16px var(--edge);
+}
+
+.dialog {
+  width: min(380px, calc(100% - 40px));
+  padding: 22px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.dialog-title {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.dialog-body {
+  margin-block: 8px 20px;
+  color: #c8c9ca;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--text);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.btn {
+  height: 40px;
+  padding-inline: 18px;
+  border-radius: var(--radius);
+  background: var(--off);
+  font-weight: 600;
+}
+
+.btn-primary {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.btn-danger {
+  background: var(--bad);
+  color: #2b0d08;
+}

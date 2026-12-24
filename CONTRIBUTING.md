@@ -17,7 +17,7 @@ Thanks for helping.
 5. **Licence headers.** New source files carry an SPDX header matching [REUSE.toml](REUSE.toml).
 6. **Code style:**
    - Java: `./gradlew spotlessApply`.
-   - Rust: `cargo fmt` and `cargo clippy -- -D warnings`. No `unsafe`; no `unwrap`/`expect`/`panic!` outside tests.
+   - Rust: `cargo fmt` and `cargo clippy -- -D warnings`. No `unsafe`; no `unwrap`, `expect` or `panic!`.
    - Go: `gofmt` and `go vet`.
 
 ## Review

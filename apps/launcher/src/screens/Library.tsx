@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { find as search, openFile, useAnswer, type Action, type Game, type Problem, type Results } from '../backend';
+import { useI18n } from '../i18n';
+import { CloseIcon, FileIcon, SearchIcon } from '../icons';
+import { Cover, useProgressText, useSourceName } from '../ui';
+
+export interface Find {
+  active: boolean;
+  query: string;
+}
+export const NO_SEARCH: Find = { active: false, query: '' };
+
+interface Props {
+  games: Game[];
+  dispatch: (action: Action) => void;
+  find: Find;
+  onFind: (find: Find) => void;
+  /** Game to give keyboard focus back to after leaving its page. */
+  focusId: string | null;
+  onOpen: (id: string) => void;
+  onFailed: (problem: Problem) => void;
+}
+
+export function Library({ games, dispatch, find, onFind, focusId, onOpen, onFailed }: Props) {
+  const { t } = useI18n();
+  const list = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusId) list.current?.querySelector<HTMLElement>(`[data-game="${CSS.escape(focusId)}"]`)?.focus();
+  }, [focusId]);
+
+  const { active, query } = find;
+  // Searches again when a game is added or removed, too: results say what is installed.
+  const count = games.length;
+  const ask = useCallback(() => search(query), [query, count]);
+  const { data: results, problem } = useAnswer(active ? ask : null, query ? 250 : 0);
+  const mine = games.filter((g) => results?.mine.includes(g.id));
+
+  const closeSearch = () => {
+    onFind(NO_SEARCH);
+    input.current?.blur();
+  };
+  const chooseFile = () =>
+    openFile().then((chosen) => {
+      if (chosen) closeSearch();
+    }, onFailed);
+
+  const gameRow = (game: Game, featured: boolean) => (
+    <GameRow key={game.id} game={game} featured={featured} dispatch={dispatch} onOpen={onOpen} />
+  );
+  const foundRow = (entry: Results['found'][number]) => (
+    <li key={entry.id} className="row">
+      <div className="row-main">
+        <Cover entry={entry} />
+        <RowText name={entry.name}>{entry.author || 'Modrinth'}</RowText>
+      </div>
+      {entry.installed ? (
+        <span className="row-state muted">{t('install.done')}</span>
+      ) : (
+        <button
+          className="row-action"
+          aria-label={t('install.actionFor', { name: entry.name })}
+          onClick={() => {
+            dispatch({ type: 'install', project: entry.id });
+            closeSearch();
+          }}
+        >
+          {t('install.action')}
+        </button>
+      )}
+    </li>
+  );
+
+  return (
+    <div className="library">
+      <div className="search">
+        <SearchIcon />
+        <input
+          ref={input}
+          value={query}
+          placeholder={t('search.placeholder')}
+          aria-label={t('search.placeholder')}
+          autoComplete="off"
+          spellCheck={false}
+          onFocus={() => onFind({ ...find, active: true })}
+          onChange={(e) => onFind({ active: true, query: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') closeSearch();
+          }}
+        />
+        {active && (
+          <button className="search-close" aria-label={t('search.close')} onClick={closeSearch}>
+            <CloseIcon />
+          </button>
+        )}
+      </div>
+
+      <div className="scroll" ref={list}>
+        {active ? (
+          <>
+            {mine.length > 0 && (
+              <>
+                <h2 className="list-title">{t('nav.games')}</h2>
+                <ul className="rows">{mine.map((g, i) => gameRow(g, i === 0))}</ul>
+              </>
+            )}
+            <div className="list-head">
+              <h2 className="list-title">{t(`search.${results?.kind ?? 'browse'}`)}</h2>
+              <button className="text-button" onClick={() => void chooseFile()}>
+                <FileIcon />
+                {t('search.openFile')}
+              </button>
+            </div>
+            {results ? (
+              <ul className="rows">{results.found.map(foundRow)}</ul>
+            ) : (
+              <p className="empty">{problem ? t(`error.${problem}`) : t('search.loading')}</p>
+            )}
+            {results && mine.length === 0 && results.found.length === 0 && <p className="empty">{t('search.empty')}</p>}
+          </>
+        ) : (
+          <ul className="rows">{games.map((g) => gameRow(g, g.source === 'official'))}</ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function RowText({ name, bad, children }: { name: string; bad?: boolean; children: ReactNode }) {
+  return (
+    <span className="row-text">
+      <span className="row-name">{name}</span>
+      <span className={bad ? 'bad' : 'muted'}>{children}</span>
+    </span>
+  );
+}
+
+interface GameRowProps {
+  game: Game;
+  /** Larger row whose main button is always visible. */
+  featured: boolean;
+  dispatch: (action: Action) => void;
+  onOpen: (id: string) => void;
+}
+
+function GameRow({ game, featured, dispatch, onOpen }: GameRowProps) {
+  const { t } = useI18n();
+  const sourceName = useSourceName();
+  const progressText = useProgressText();
+  const { id, name, status, problem } = game;
+  const idle = status.kind === 'new' || status.kind === 'ready';
+
+  const detail = {
+    new: game.source === 'horizon' ? t('horizon.summary') : t('game.notInstalled'),
+    ready: [sourceName(game.source), game.minecraft].filter(Boolean).join(', '),
+    running: t('game.running'),
+    busy: t('install.preparing'),
+    installing: progressText(status),
+  }[status.kind];
+
+  const button = (
+    {
+      new: [problem ? t('install.retry') : t('install.action'), { type: 'prepare', id }, false],
+      ready: [t('game.play'), { type: 'play', id }, true],
+      running: [t('game.stop'), { type: 'stop', id }, false],
+      busy: null,
+      installing: [t('common.cancel'), { type: 'cancel', id }, true],
+    } satisfies Record<Game['status']['kind'], [string, Action, boolean] | null>
+  )[status.kind];
+
+  return (
+    <li className={`row${featured ? ' row-featured' : ''}`}>
+      <button className="row-main" data-game={id} onClick={() => onOpen(id)}>
+        <Cover entry={game} />
+        <RowText name={name} bad={idle && problem !== null}>
+          {idle && problem ? t(`error.${problem}`) : detail}
+          {status.kind === 'installing' && status.percent !== null && (
+            <progress value={status.percent} max={100} aria-label={name} />
+          )}
+        </RowText>
+      </button>
+      {button && (
+        <button
+          className={featured && idle ? 'play' : `row-action${button[2] ? ' row-action-quiet' : ''}`}
+          aria-label={`${button[0]}: ${name}`}
+          onClick={() => dispatch(button[1])}
+        >
+          {button[0]}
+        </button>
+      )}
+    </li>
+  );
+}
