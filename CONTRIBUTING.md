@@ -18,7 +18,6 @@ Thanks for helping.
 6. **Code style:**
    - Java: `./gradlew spotlessApply`.
    - Rust: `cargo fmt` and `cargo clippy -- -D warnings`. No `unsafe`; no `unwrap`, `expect` or `panic!`.
-   - Go: `gofmt` and `go vet`.
 
 ## Review
 

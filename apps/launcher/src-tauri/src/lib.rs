@@ -3,6 +3,8 @@
 //! through the commands registered here. What they do is in `launcher-core`.
 #![forbid(unsafe_code)]
 
+mod update;
+
 use std::{collections::HashMap, sync::Arc};
 
 use tauri::{AppHandle, Emitter, Manager, State, path::BaseDirectory};
@@ -108,6 +110,17 @@ fn open_folder(handle: AppHandle, app: App<'_>, id: Option<&str>) -> Answer {
     })
 }
 
+/// Looks for a newer launcher. Returns whether there is one.
+#[tauri::command]
+async fn check_update(handle: AppHandle) -> Answer<bool> {
+    update::check(&handle).await
+}
+
+#[tauri::command]
+async fn install_update(handle: AppHandle) -> Answer {
+    update::install(&handle).await
+}
+
 fn show_window(handle: &AppHandle, show: bool) {
     let Some(window) = handle.get_webview_window("main") else {
         return;
@@ -151,6 +164,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let own_mod = app.path().resolve("veyra.jar", BaseDirectory::Resource)?;
             let setup = Setup {
@@ -165,6 +179,11 @@ pub fn run() {
             };
             let handle = app.handle().clone();
             app.manage(Launcher::new(setup, move |event| on_event(&handle, event)));
+            if !cfg!(debug_assertions) {
+                let handle = app.handle().clone();
+                // Nobody asked for it, so if it fails nothing is shown.
+                tauri::async_runtime::spawn(async move { update::check(&handle).await });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -178,6 +197,8 @@ pub fn run() {
             find_mods,
             open_file,
             open_folder,
+            check_update,
+            install_update,
         ])
         .run(tauri::generate_context!());
     if let Err(err) = result {

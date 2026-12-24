@@ -2,9 +2,9 @@
 # Rust workspace.
 [workspace]
 resolver = "3"
-members = ["crates/launcher-core", "crates/manifest", "apps/launcher/src-tauri"]
+members = ["crates/launcher-core", "apps/launcher/src-tauri"]
 # The desktop app needs its UI built first and system WebView libraries, so it builds in its own CI job.
-default-members = ["crates/launcher-core", "crates/manifest"]
+default-members = ["crates/launcher-core"]
 
 [workspace.package]
 edition = "2024"

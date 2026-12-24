@@ -95,7 +95,16 @@ export const es_es: Messages = {
   'settings.hide': 'Ocultar Veyra al jugar',
   'settings.folder': 'Carpeta de Veyra',
   'settings.folderHelp': 'Tus juegos y los mundos que has conservado',
-  'settings.about': 'Veyra {version}. Código abierto, GPL-3.0.',
+  'settings.about': 'Código abierto, GPL-3.0',
+
+  'update.available': 'Veyra {version} disponible',
+  'update.install': 'Actualizar',
+  'update.preparing': 'Actualizando Veyra…',
+  'update.progress': 'Actualizando Veyra, {percent}%',
+  'update.option': 'Veyra {version}',
+  'update.check': 'Buscar actualizaciones',
+  'update.checking': 'Buscando…',
+  'update.none': 'Ya tienes la última versión.',
 
   'account.title': 'Cuentas',
   'account.signIn': 'Iniciar sesión',
@@ -123,4 +132,6 @@ export const es_es: Messages = {
   'error.needsPremium': 'Antes inicia sesión con una cuenta Premium.',
   'error.invalidName': 'Usa entre 3 y 16 letras sin acentos, números o guiones bajos.',
   'error.nameTaken': 'Ya tienes una cuenta con ese nombre.',
+  'error.gamesBusy': 'Cierra tus juegos, o espera a que terminen de instalarse, y después actualiza.',
+  'error.updating': 'Veyra se está actualizando. Espera un momento.',
 };

@@ -49,6 +49,17 @@ pub struct State {
     pub sign_in_problem: Option<&'static str>,
     /// The same code, when it is Horizon who asks to sign in.
     pub horizon_code: Option<String>,
+    /// A newer launcher than this one, if there is one.
+    pub update: Option<Update>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Update {
+    pub version: String,
+    /// Whether the player has asked for it. Until it ends, nothing can happen to the games.
+    pub installing: bool,
+    /// How much has been downloaded, once it is known.
+    pub percent: Option<u8>,
 }
 
 /// What is inside a game's folder.
@@ -176,6 +187,16 @@ struct Data {
     signing_in: Option<Arc<Job>>,
 }
 
+impl Data {
+    /// Updating closes the launcher, so nothing else may start meanwhile.
+    fn not_updating(&self) -> Result {
+        match &self.state.update {
+            Some(update) if update.installing => Err(Error::Updating),
+            _ => Ok(()),
+        }
+    }
+}
+
 struct Running {
     pid: u32,
     /// Whether the player has already asked for it to close.
@@ -223,6 +244,7 @@ impl Launcher {
             sign_in_code: None,
             sign_in_problem: None,
             horizon_code: None,
+            update: None,
         };
         Arc::new(Self {
             http: Http::default(),
@@ -503,6 +525,7 @@ impl Launcher {
     /// Adds a game to the list and starts installing it.
     fn add(self: &Arc<Self>, game: impl FnOnce(&Library) -> Game) -> Result {
         let id = self.change(|data| {
+            data.not_updating()?;
             let games = &mut data.state.games;
             let game = game(games);
             let id = game.id.clone();
@@ -522,6 +545,7 @@ impl Launcher {
     /// Does something with a game's files while nothing else can happen to it.
     fn busy<T>(&self, id: &str, work: impl FnOnce(&Game, &Path) -> Result<T>) -> Result<T> {
         let game = self.show(|data| {
+            data.not_updating()?;
             let game = data.state.games.idle_mut(id)?;
             let before = game.clone();
             game.status = Status::Busy;
@@ -582,6 +606,7 @@ impl Launcher {
     fn begin(self: &Arc<Self>, id: &str, play: Option<Option<String>>) -> Result {
         let job = Arc::new(Job::default());
         let thorough = self.show(|data| {
+            data.not_updating()?;
             let nobody = data.state.accounts.active().is_none();
             let game = data.state.games.idle_mut(id)?;
             if play.is_some() && nobody && game.source != Source::Horizon {
@@ -765,6 +790,56 @@ impl Launcher {
             self.change(|data| data.state.games.remove(id).map(|_| ()))?;
         }
         Ok(())
+    }
+
+    // ---------- Updating the launcher ----------
+
+    /// Offers a newer launcher, or none. It changes nothing while one is being installed.
+    pub fn offer_update(&self, version: Option<String>) -> Result {
+        self.show(|data| {
+            if data.not_updating().is_ok() {
+                data.state.update = version.map(|version| Update {
+                    version,
+                    installing: false,
+                    percent: None,
+                });
+            }
+            Ok(())
+        })
+    }
+
+    /// Call it before installing the update on offer, and [`Self::end_update`] if that fails.
+    pub fn begin_update(&self) -> Result {
+        self.show(|data| {
+            data.not_updating()?;
+            if !data.state.games.all_idle() {
+                return Err(Error::GamesBusy);
+            }
+            let update = data.state.update.as_mut();
+            let update = update.ok_or_else(|| Error::Refused("there is no update".into()))?;
+            update.installing = true;
+            Ok(())
+        })
+    }
+
+    pub fn update_progress(&self, percent: u8) -> Result {
+        self.show(|data| {
+            if let Some(update) = &mut data.state.update {
+                update.percent = Some(percent);
+            }
+            Ok(())
+        })
+    }
+
+    /// The update was not installed. It stays on offer.
+    pub fn end_update(&self) -> Result {
+        self.show(|data| {
+            if let Some(update) = &mut data.state.update {
+                update.installing = false;
+                update.percent = None;
+            }
+            Ok(())
+        })
     }
 
     // ---------- Accounts ----------
@@ -1037,5 +1112,75 @@ mod tests {
             Err("signIn")
         );
         Ok(())
+    }
+
+    fn update(launcher: &Launcher) -> Option<(String, bool, Option<u8>)> {
+        let update = launcher.state().update;
+        update.map(|u| (u.version, u.installing, u.percent))
+    }
+
+    #[test]
+    fn an_update_is_offered_and_installed_once() -> Result {
+        let temp = TempFolder::new("launcher-update");
+        let launcher = launcher(&temp.0);
+        assert!(launcher.begin_update().is_err());
+        launcher.offer_update(Some("9.0.0".into()))?;
+        assert_eq!(update(&launcher), Some(("9.0.0".into(), false, None)));
+        launcher.begin_update()?;
+        assert!(launcher.begin_update().is_err());
+        launcher.update_progress(40)?;
+        // A check that ends meanwhile changes nothing.
+        launcher.offer_update(None)?;
+        assert_eq!(update(&launcher), Some(("9.0.0".into(), true, Some(40))));
+        // If it fails, it is still on offer.
+        launcher.end_update()?;
+        assert_eq!(update(&launcher), Some(("9.0.0".into(), false, None)));
+        launcher.offer_update(None)?;
+        assert_eq!(update(&launcher), None);
+        Ok(())
+    }
+
+    #[test]
+    fn an_update_waits_for_the_games() -> Result {
+        let temp = TempFolder::new("launcher-update-busy");
+        let launcher = with_pack(&temp.0)?;
+        launcher.offer_update(Some("9.0.0".into()))?;
+        for status in [
+            Status::Running,
+            Status::Busy,
+            Status::Installing { percent: None },
+        ] {
+            launcher.data().state.games.get_mut("pack")?.status = status;
+            let refused = launcher.begin_update().map_err(|e| e.code());
+            assert_eq!(refused, Err("gamesBusy"));
+        }
+        assert_eq!(update(&launcher), Some(("9.0.0".into(), false, None)));
+        Ok(())
+    }
+
+    #[test]
+    fn games_wait_for_the_update() -> Result {
+        let temp = TempFolder::new("launcher-updating");
+        let launcher = with_pack(&temp.0)?;
+        launcher.offer_update(Some("9.0.0".into()))?;
+        launcher.begin_update()?;
+        let id = || "pack".to_owned();
+        for action in [
+            Action::Install {
+                project: String::new(),
+            },
+            Action::Prepare { id: id() },
+            Action::Duplicate { id: id() },
+            Action::Remove {
+                id: id(),
+                delete_worlds: true,
+            },
+        ] {
+            assert_eq!(launcher.act(action).map_err(|e| e.code()), Err("updating"));
+        }
+        assert_eq!(ids(&launcher), [OFFICIAL_ID, "pack"]);
+        assert!(temp.0.join("games/pack/saves/a/level.dat").exists());
+        launcher.end_update()?;
+        launcher.act(Action::Duplicate { id: id() })
     }
 }

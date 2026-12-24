@@ -21,5 +21,5 @@ Only the latest stable release receives security fixes.
 
 ## What VEYRA's security covers
 
-- **Covered:** integrity of downloads (each one is checked against the hash its author publishes), protection of Microsoft tokens at rest (encrypted, with the key in the system's password store), isolation of the launcher UI from the system (the UI only calls the launcher's own commands), hardening of the build and release pipeline.
+- **Covered:** integrity of downloads (each one is checked against the hash its author publishes, and new versions of the launcher against VEYRA's signature), protection of Microsoft tokens at rest (encrypted, with the key in the system's password store), isolation of the launcher UI from the system (the UI only calls the launcher's own commands), hardening of the build and release pipeline.
 - **Not covered:** malware running as the same OS user, and users modifying their own client. VEYRA is not anti-cheat.
