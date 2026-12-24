@@ -6,6 +6,9 @@ all-features = true
 version = 2
 ignore = [
   { id = "RUSTSEC-2024-0370", reason = "proc-macro-error is unmaintained (not vulnerable); it is a build-time macro pulled in by Tauri's GTK dependencies on Linux, with no upstream replacement yet." },
+  { id = "RUSTSEC-2026-0370", reason = "zvariant is unmaintained (not vulnerable): it moved into zbus 6, which Tauri's plugins and keyring do not use yet. Linux only." },
+  { id = "RUSTSEC-2026-0371", reason = "zbus_names is unmaintained (not vulnerable): it moved into zbus 6, which Tauri's plugins and keyring do not use yet. Linux only." },
+  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is unmaintained (not vulnerable): it moved into zbus 6, which Tauri's plugins and keyring do not use yet. Linux only." },
 ]
 
 [licenses]
