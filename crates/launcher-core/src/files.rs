@@ -3,7 +3,7 @@
 
 use std::{
     fs,
-    io::Read,
+    io::{Read, Seek},
     path::{Component, Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
 };
@@ -148,7 +148,7 @@ pub fn open_zip(path: &Path) -> Result<Zip> {
 }
 
 /// One small text or data file of a zip. `None` if it is not there.
-pub fn zip_entry(zip: &mut Zip, name: &str) -> Result<Option<Vec<u8>>> {
+pub fn zip_entry<R: Read + Seek>(zip: &mut ZipArchive<R>, name: &str) -> Result<Option<Vec<u8>>> {
     const LIMIT: u64 = 64 << 20;
     let entry = match zip.by_name(name) {
         Ok(entry) => entry,

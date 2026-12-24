@@ -195,6 +195,18 @@ function Mods({ game, contents, reload, dispatch, onNotice }: ModsProps) {
   const { data: updates } = useAnswer(changeable && idle ? ask : null);
   const count = Object.keys(updates ?? {}).length;
 
+  // Others may change with it, and they may be out of sight.
+  const toggle = async (file: string, enabled: boolean) => {
+    await dispatch({ type: 'toggleMod', id, file });
+    reload();
+    const now = await askContents(id).catch(() => null);
+    const before = new Map(contents.mods.map((m) => [m.file, m.enabled]));
+    const others = now?.mods.filter((m) => m.file !== file && before.has(m.file) && before.get(m.file) !== m.enabled);
+    if (others?.length) {
+      onNotice(t(enabled ? 'mods.alsoOn' : 'mods.alsoOff', { names: others.map((m) => m.name).join(', ') }));
+    }
+  };
+
   if (adding) return <AddMod game={game} dispatch={dispatch} onClose={() => setAdding(false)} />;
   return (
     <>
@@ -215,7 +227,7 @@ function Mods({ game, contents, reload, dispatch, onNotice }: ModsProps) {
                     label={m.name}
                     checked={m.enabled}
                     disabled={!idle}
-                    onChange={() => void dispatch({ type: 'toggleMod', id, file: m.file }).then(reload)}
+                    onChange={(enabled) => void toggle(m.file, enabled)}
                   />
                 </li>
               );

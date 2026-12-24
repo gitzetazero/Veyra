@@ -14,13 +14,16 @@ const Face = ({ account }: { account: Account }) => (
 interface Props {
   accounts: Accounts;
   /** The code to type on Microsoft's page, while signing in. */
-  code: string | null;
+  code?: string | null;
   /** Why the last sign-in failed. */
-  problem: Problem | null;
+  problem?: Problem | null;
+  /** They are Horizon's accounts. All of them are Premium, and its page shows the code and the problems. */
+  horizon?: boolean;
+  disabled?: boolean;
 }
 
 /** The account in use and, above it, a menu to change, add and remove accounts. */
-export function AccountSwitcher({ accounts, code, problem }: Props) {
+export function AccountSwitcher({ accounts, code = null, problem = null, horizon = false, disabled }: Props) {
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -41,6 +44,10 @@ export function AccountSwitcher({ accounts, code, problem }: Props) {
       setRefused(reason as Problem);
     }
   };
+  const addPremium = () => {
+    if (horizon) menu.current?.hidePopover();
+    void run({ type: horizon ? 'addHorizonAccount' : 'addPremium' });
+  };
   const addOffline = (event: FormEvent) => {
     event.preventDefault();
     void run({ type: 'addOffline', name });
@@ -51,7 +58,7 @@ export function AccountSwitcher({ accounts, code, problem }: Props) {
       <button
         className="account-main"
         aria-current={account === active}
-        onClick={() => void run({ type: 'selectAccount', id: account.id })}
+        onClick={() => void run({ type: horizon ? 'selectHorizonAccount' : 'selectAccount', id: account.id })}
       >
         <Face account={account} />
         <span className="account-name">{account.name}</span>
@@ -61,7 +68,7 @@ export function AccountSwitcher({ accounts, code, problem }: Props) {
       <button
         className="account-remove"
         aria-label={t('account.remove', { name: account.name })}
-        onClick={() => void run({ type: 'removeAccount', id: account.id })}
+        onClick={() => void run({ type: horizon ? 'removeHorizonAccount' : 'removeAccount', id: account.id })}
       >
         <RemoveIcon />
       </button>
@@ -70,7 +77,7 @@ export function AccountSwitcher({ accounts, code, problem }: Props) {
 
   return (
     <>
-      <button className="text-button" popoverTarget={ACCOUNTS_MENU}>
+      <button className="text-button" popoverTarget={ACCOUNTS_MENU} disabled={disabled}>
         {active ? <Face account={active} /> : <UserIcon />}
         <span className="account-name">{active?.name ?? t('account.signIn')}</span>
         <ChevronIcon />
@@ -82,12 +89,13 @@ export function AccountSwitcher({ accounts, code, problem }: Props) {
         popover="auto"
         className="accounts"
         role="group"
-        aria-label={t('account.title')}
+        aria-label={t(horizon ? 'horizon.accounts' : 'account.title')}
         onToggle={() => {
           setAdding(false);
           setRefused(null);
         }}
       >
+        {horizon && <p className="account-help muted">{t('horizon.accountsHelp')}</p>}
         {accounts.list.length > 0 && <ul className="account-list">{accounts.list.map(row)}</ul>}
         {code ? (
           <div className="sign-in" role="status">
@@ -103,12 +111,12 @@ export function AccountSwitcher({ accounts, code, problem }: Props) {
             </div>
           </div>
         ) : (
-          <button className="account-add" onClick={() => void run({ type: 'addPremium' })}>
+          <button className="account-add" onClick={addPremium}>
             <PlusIcon />
             {t('account.addPremium')}
           </button>
         )}
-        {adding ? (
+        {horizon ? null : adding ? (
           <form className="account-form" onSubmit={addOffline}>
             <input
               autoFocus
@@ -137,6 +145,7 @@ export function AccountSwitcher({ accounts, code, problem }: Props) {
             {t(`error.${error}`)}
           </p>
         ) : (
+          !horizon &&
           !accounts.canAddOffline && <p className="account-help muted">{t('error.needsPremium')}</p>
         )}
       </div>

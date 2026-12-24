@@ -79,6 +79,9 @@ pub struct Game {
     /// Whether its own files are in place. Minecraft itself is checked every time.
     #[serde(default)]
     pub installed: bool,
+    /// Whether the player does not want VEYRA to install it by itself.
+    #[serde(default)]
+    pub declined: bool,
     /// Files VEYRA put in the official game, to replace them when they change.
     #[serde(default)]
     pub provided: Vec<String>,
@@ -101,6 +104,7 @@ impl Game {
             loader: None,
             memory_gb,
             installed: false,
+            declined: false,
             provided: Vec::new(),
             status: Status::New,
             problem: None,

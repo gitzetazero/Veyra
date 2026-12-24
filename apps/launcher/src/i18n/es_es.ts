@@ -3,7 +3,7 @@
 import type { Messages } from './en_us';
 
 export const es_es: Messages = {
-  'nav.games': 'Tus juegos',
+  'nav.games': 'Tus instancias',
   'window.minimize': 'Minimizar',
   'window.close': 'Cerrar',
   'common.cancel': 'Cancelar',
@@ -45,8 +45,10 @@ export const es_es: Messages = {
   'mods.addAction': 'Añadir',
   'mods.adding': 'Añadiendo…',
   'mods.added': 'Añadido',
-  'mods.search': 'Busca mods para este juego',
+  'mods.search': 'Busca mods para esta instancia',
   'mods.back': 'Volver a los mods',
+  'mods.alsoOn': 'También se ha encendido lo que necesita: {names}.',
+  'mods.alsoOff': 'También se ha apagado lo que lo necesita: {names}.',
   'mods.updated': 'Mods actualizados.',
 
   'worlds.empty': 'Todavía no hay mundos.',
@@ -54,17 +56,17 @@ export const es_es: Messages = {
   'worlds.enter': 'Entrar',
 
   'options.memory': 'Memoria',
-  'options.folder': 'Carpeta del juego',
+  'options.folder': 'Carpeta de la instancia',
   'options.open': 'Abrir',
-  'options.duplicate': 'Duplicar juego',
+  'options.duplicate': 'Duplicar instancia',
   'options.duplicateAction': 'Duplicar',
   'options.duplicated': 'Se ha añadido una copia de {name}.',
 
-  'remove.option': 'Quitar juego',
+  'remove.option': 'Quitar instancia',
   'remove.help': 'Tú decides qué pasa con tus mundos',
   'remove.title': '¿Quitar {name}?',
   'remove.body':
-    'Se borran el juego y sus mods. Tus mundos pasan a la carpeta kept-worlds, dentro de la de Veyra, si no marcas la casilla.',
+    'Se borran la instancia y sus mods. Tus mundos pasan a la carpeta kept-worlds, dentro de la de Veyra, si no marcas la casilla.',
   'remove.confirm': 'Quitar',
   'remove.done': 'Se ha quitado {name}.',
 
@@ -84,17 +86,19 @@ export const es_es: Messages = {
   'horizon.by': 'Lo hace el Horizon Team y es de código abierto (LGPL-3.0). No forma parte de Veyra ni de Mojang.',
   'horizon.website': 'Ver playhorizon.dev',
   'horizon.page': 'Web de Horizon',
+  'horizon.accounts': 'Cuentas de Horizon',
+  'horizon.accountsHelp': 'Cuentas de Horizon. No son las mismas que las de Veyra.',
   'horizon.signIn': 'Inicia sesión en Horizon',
   'horizon.signInHelp':
-    'Horizon usa su propia sesión y solo te la pide una vez. Escribe este código en la página que se ha abierto:',
+    'Horizon usa su propia sesión y solo te la pide una vez por cuenta. Escribe este código en la página que se ha abierto:',
 
   'settings.title': 'Ajustes',
   'settings.language': 'Idioma',
   'settings.languageHelp': 'También se usa dentro del juego',
-  'settings.memory': 'Memoria para juegos nuevos',
+  'settings.memory': 'Memoria para instancias nuevas',
   'settings.hide': 'Ocultar Veyra al jugar',
   'settings.folder': 'Carpeta de Veyra',
-  'settings.folderHelp': 'Tus juegos y los mundos que has conservado',
+  'settings.folderHelp': 'Tus instancias y los mundos que has conservado',
   'settings.about': 'Código abierto, GPL-3.0',
 
   'update.available': 'Veyra {version} disponible',
@@ -132,6 +136,6 @@ export const es_es: Messages = {
   'error.needsPremium': 'Antes inicia sesión con una cuenta Premium.',
   'error.invalidName': 'Usa entre 3 y 16 letras sin acentos, números o guiones bajos.',
   'error.nameTaken': 'Ya tienes una cuenta con ese nombre.',
-  'error.gamesBusy': 'Cierra tus juegos, o espera a que terminen de instalarse, y después actualiza.',
+  'error.gamesBusy': 'Cierra Minecraft, o espera a que terminen de instalarse tus instancias, y después actualiza.',
   'error.updating': 'Veyra se está actualizando. Espera un momento.',
 };

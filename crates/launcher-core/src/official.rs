@@ -14,7 +14,7 @@ use crate::{
     net::{Download, Hash},
 };
 
-pub const MINECRAFT: &str = "26.3";
+pub const MINECRAFT: &str = "26.4.1";
 const FABRIC: &str = "0.20.1";
 /// Name of the VEYRA mod among the game's mods.
 const OWN_MOD: &str = "veyra.jar";
@@ -42,18 +42,28 @@ pub fn pin(game: &mut Game) {
     });
 }
 
-/// Its mods that are missing. The ones the player has turned off stay off.
-pub fn downloads(mods: &Path) -> Result<Vec<Download>> {
+/// Its mods that are missing. The ones the player has turned off stay off, also when `before`, what an older launcher
+/// put there, has another version of them.
+pub fn downloads(mods: &Path, before: &[String]) -> Result<Vec<Download>> {
     let listed = list()?.into_iter().map(|item| {
         let mut path = files::join(mods, &item.file)?;
-        let off = files::join(mods, &format!("{}{}", item.file, crate::mods::OFF))?;
-        if off.exists() {
-            path = off;
+        let off = |file: &str| files::join(mods, &format!("{file}{}", crate::mods::OFF));
+        let mut same = before.iter().filter(|old| title(old) == title(&item.file));
+        if off(&item.file)?.exists() || same.any(|old| off(old).is_ok_and(|p| p.exists())) {
+            path = off(&item.file)?;
         }
         let hash = Some(Hash::Sha512(item.sha512));
         Ok(Download::new(item.url, path, hash, Some(item.size)))
     });
     listed.collect()
+}
+
+/// The name of a mod's file without its version: `sodium-fabric` for `sodium-fabric-0.9.4+mc26.4.jar`.
+fn title(file: &str) -> &str {
+    let version = file
+        .match_indices('-')
+        .find(|(dash, _)| file[dash + 1..].starts_with(|c: char| c.is_ascii_digit()));
+    version.map_or(file, |(dash, _)| &file[..dash])
 }
 
 /// Puts the VEYRA mod that comes with the launcher in place, removes mods that older launchers put there and are no
@@ -113,7 +123,7 @@ mod tests {
     #[test]
     fn its_mods_come_from_modrinth_and_can_be_off() -> Result {
         let temp = files::testing::TempFolder::new("official-off");
-        let first = downloads(&temp.0)?.into_iter().next();
+        let first = downloads(&temp.0, &[])?.into_iter().next();
         let first = first.ok_or(Error::Busy)?;
         assert!(first.url.starts_with("https://cdn.modrinth.com/"));
         let name = first
@@ -125,8 +135,30 @@ mod tests {
         let off = temp.0.join(format!("{name}.disabled"));
         files::write(&off, b"")?;
         assert_eq!(
-            downloads(&temp.0)?.first().map(|d| d.path.clone()),
+            downloads(&temp.0, &[])?.first().map(|d| d.path.clone()),
             Some(off)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_mod_that_is_off_stays_off_in_a_new_version() -> Result {
+        let temp = files::testing::TempFolder::new("official-new");
+        let before = [
+            "sodium-fabric-0.9.4+mc26.3.jar",
+            "iris-fabric-1.12.3+mc26.3.jar",
+        ];
+        files::write(&temp.0.join(format!("{}.disabled", before[0])), b"")?;
+        files::write(&temp.0.join(before[1]), b"")?;
+        let off: Vec<_> = downloads(&temp.0, &before.map(String::from))?
+            .into_iter()
+            .filter_map(|d| Some(d.path.file_name()?.to_string_lossy().into_owned()))
+            .filter(|name| name.ends_with(crate::mods::OFF))
+            .collect();
+        assert_eq!(off.len(), 1, "{off:?}");
+        assert!(
+            off.iter()
+                .all(|name| name.starts_with("sodium-fabric-") && name != before[0])
         );
         Ok(())
     }

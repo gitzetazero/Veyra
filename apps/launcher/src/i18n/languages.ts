@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Languages offered by Minecraft: Java Edition 26.3 (code, native name, region, right-to-left).
+// Languages offered by Minecraft: Java Edition 26.4.1 (code, native name, region, right-to-left).
 // Source: the language list in the game's pack.mcmeta asset. Regenerate when Minecraft adds languages.
 
 export interface MinecraftLanguage {

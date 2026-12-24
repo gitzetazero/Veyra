@@ -33,7 +33,7 @@ pub fn prepare(
     match game.source {
         Source::Official => {
             official::pin(game);
-            list = official::downloads(&folder.join("mods"))?;
+            list = official::downloads(&folder.join("mods"), &game.provided)?;
         }
         Source::Mojang if game.minecraft.is_empty() => {
             let newest = minecraft::releases(http, folders)?.into_iter().next();

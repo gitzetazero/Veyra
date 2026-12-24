@@ -178,7 +178,11 @@ pub fn run() {
                 vault: "dev.veyra.launcher",
             };
             let handle = app.handle().clone();
-            app.manage(Launcher::new(setup, move |event| on_event(&handle, event)));
+            let launcher = Launcher::new(setup, move |event| on_event(&handle, event));
+            if let Err(err) = launcher.preinstall() {
+                eprintln!("VEYRA was not installed: {err}");
+            }
+            app.manage(launcher);
             if !cfg!(debug_assertions) {
                 let handle = app.handle().clone();
                 // Nobody asked for it, so if it fails nothing is shown.
