@@ -47,6 +47,8 @@ export const es_es: Messages = {
   'mods.added': 'Añadido',
   'mods.search': 'Busca mods para esta instancia',
   'mods.back': 'Volver a los mods',
+  'mods.alsoOn': 'También se ha encendido lo que necesita: {names}.',
+  'mods.alsoOff': 'También se ha apagado lo que lo necesita: {names}.',
   'mods.updated': 'Mods actualizados.',
 
   'worlds.empty': 'Todavía no hay mundos.',

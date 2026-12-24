@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The mods in a game's `mods` folder.
 
-use std::{collections::HashMap, fs, path::Path};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fs,
+    io::{Cursor, Read, Seek},
+    path::Path,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -121,12 +126,104 @@ fn toml_value(toml: &str, key: &str) -> Option<String> {
     })
 }
 
-/// Turns a mod on or off.
+/// What a Fabric mod is known as, counting the mods inside it, and what it cannot start without.
+#[derive(Debug, Default)]
+struct Links {
+    ids: Vec<String>,
+    needs: Vec<String>,
+}
+
+impl Links {
+    /// Other loaders' mods have none.
+    fn of(jar: &Path) -> Self {
+        let mut links = Self::default();
+        if let Ok(mut zip) = files::open_zip(jar) {
+            links.read(&mut zip, true);
+        }
+        links
+    }
+
+    fn read<R: Read + Seek>(&mut self, zip: &mut zip::ZipArchive<R>, outer: bool) {
+        #[derive(Deserialize)]
+        struct Fabric {
+            id: String,
+            #[serde(default)]
+            provides: Vec<String>,
+            #[serde(default)]
+            depends: BTreeMap<String, serde_json::Value>,
+            #[serde(default)]
+            jars: Vec<Inner>,
+        }
+        #[derive(Deserialize)]
+        struct Inner {
+            file: String,
+        }
+        let json = files::zip_entry(zip, "fabric.mod.json").ok().flatten();
+        let Some(fabric) = json.and_then(|j| serde_json::from_slice::<Fabric>(&j).ok()) else {
+            return;
+        };
+        self.ids.push(fabric.id);
+        self.ids.extend(fabric.provides);
+        if !outer {
+            return;
+        }
+        self.needs.extend(fabric.depends.into_keys());
+        for inner in fabric.jars {
+            let bytes = files::zip_entry(zip, &inner.file).ok().flatten();
+            if let Some(Ok(mut zip)) = bytes.map(|b| zip::ZipArchive::new(Cursor::new(b))) {
+                self.read(&mut zip, false);
+            }
+        }
+    }
+
+    fn is(&self, id: &String) -> bool {
+        self.ids.contains(id)
+    }
+}
+
+/// Turns a mod on or off. The game does not start if a mod is missing another, so the ones that need it go off with
+/// it, and the ones it needs come on with it.
 pub fn toggle(folder: &Path, file: &str) -> Result {
-    let on = files::join(folder, file)?;
-    let off = files::join(folder, &format!("{file}{OFF}"))?;
-    let (from, to) = if on.exists() { (on, off) } else { (off, on) };
-    fs::rename(&from, &to).map_err(Error::disk(&from))
+    let mut mods: Vec<(Mod, Links)> = list(folder)
+        .into_iter()
+        .map(|m| {
+            let on_disk = if m.enabled {
+                m.file.clone()
+            } else {
+                format!("{}{OFF}", m.file)
+            };
+            let links = Links::of(&folder.join(on_disk));
+            (m, links)
+        })
+        .collect();
+    let first = mods.iter().position(|(m, _)| m.file == file);
+    let first = first.ok_or_else(|| Error::Refused(format!("there is no mod {file:?}")))?;
+    let turn_on = mods.get(first).is_some_and(|(m, _)| !m.enabled);
+    let mut changed: Vec<String> = Vec::new();
+    let mut next = Some(first);
+    while let Some((one, _)) = next.and_then(|index| mods.get_mut(index)) {
+        one.enabled = turn_on;
+        changed.push(one.file.clone());
+        // Only what this has to do with: something else may have been missing before.
+        let done = || mods.iter().filter(|(m, _)| changed.contains(&m.file));
+        let missing = |id: &String| !mods.iter().any(|(m, links)| m.enabled && links.is(id));
+        next = if turn_on {
+            let needs = done().flat_map(|(_, links)| &links.needs);
+            let mut needs = needs.filter(|id| missing(id));
+            needs.find_map(|id| mods.iter().position(|(_, links)| links.is(id)))
+        } else {
+            let gone = |id: &String| missing(id) && done().any(|(_, links)| links.is(id));
+            let mut all = mods.iter();
+            all.position(|(m, links)| m.enabled && links.needs.iter().any(gone))
+        };
+    }
+    for file in changed.iter().rev() {
+        let on = files::join(folder, file)?;
+        let off = files::join(folder, &format!("{file}{OFF}"))?;
+        let (from, to) = if turn_on { (off, on) } else { (on, off) };
+        fs::rename(&from, &to).map_err(Error::disk(&from))?;
+    }
+    Ok(())
 }
 
 /// File names and SHA-1 of the mods in the folder.
@@ -250,6 +347,70 @@ mod tests {
         assert!(temp.0.join("a.jar").exists());
         assert!(toggle(&temp.0, "../a.jar").is_err());
         assert!(toggle(&temp.0, "nope.jar").is_err());
+        Ok(())
+    }
+
+    fn on(folder: &Path) -> String {
+        let on = list(folder).into_iter().filter(|m| m.enabled);
+        on.map(|m| m.name).collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn mods_that_need_each_other_go_off_and_come_on_together() -> Result {
+        let temp = files::testing::TempFolder::new("mods-needs");
+        for (id, needs) in [
+            ("api", r#""minecraft":"*""#),
+            ("sodium", r#""api":"*""#),
+            ("iris", r#""sodium":[">=1"],"java":">=25""#),
+            ("other", r#""absent":"*""#),
+        ] {
+            let json = format!(r#"{{"id":"{id}","version":"1","depends":{{{needs}}}}}"#);
+            jar(&temp.0.join(format!("{id}.jar")), "fabric.mod.json", &json)?;
+        }
+        toggle(&temp.0, "iris.jar")?;
+        assert_eq!(on(&temp.0), "api other sodium");
+        toggle(&temp.0, "iris.jar")?;
+        toggle(&temp.0, "sodium.jar")?;
+        assert_eq!(on(&temp.0), "api other");
+        // Iris was only off because of Sodium, but nothing needs it.
+        toggle(&temp.0, "sodium.jar")?;
+        assert_eq!(on(&temp.0), "api other sodium");
+        toggle(&temp.0, "iris.jar")?;
+        toggle(&temp.0, "api.jar")?;
+        assert_eq!(on(&temp.0), "other");
+        toggle(&temp.0, "iris.jar")?;
+        assert_eq!(on(&temp.0), "api iris other sodium");
+        Ok(())
+    }
+
+    #[test]
+    fn a_mod_inside_another_counts() -> Result {
+        let temp = files::testing::TempFolder::new("mods-inside");
+        let inner = temp.0.join("inner");
+        jar(&inner, "fabric.mod.json", r#"{"id":"part"}"#)?;
+        let bytes = fs::read(&inner).map_err(Error::disk(&inner))?;
+        let path = temp.0.join("whole.jar");
+        let file = fs::File::create(&path).map_err(Error::disk(&path))?;
+        let mut zip = zip::ZipWriter::new(file);
+        let json = br#"{"id":"whole","jars":[{"file":"in/part.jar"}]}"#;
+        for (name, bytes) in [("fabric.mod.json", &json[..]), ("in/part.jar", &bytes)] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .map_err(Error::format("test"))?;
+            zip.write_all(bytes).map_err(Error::disk(&path))?;
+        }
+        zip.finish().map_err(Error::format("test"))?;
+        let user = r#"{"id":"user","depends":{"part":"*"}}"#;
+        jar(&temp.0.join("user.jar"), "fabric.mod.json", user)?;
+        // Another mod that has it is enough.
+        jar(
+            &temp.0.join("spare.jar"),
+            "fabric.mod.json",
+            r#"{"id":"spare","provides":["part"]}"#,
+        )?;
+        toggle(&temp.0, "whole.jar")?;
+        assert_eq!(on(&temp.0), "spare user");
+        toggle(&temp.0, "spare.jar")?;
+        assert_eq!(on(&temp.0), "");
         Ok(())
     }
 }

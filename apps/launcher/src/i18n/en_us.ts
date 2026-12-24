@@ -46,6 +46,8 @@ export const en_us = {
   'mods.added': 'Added',
   'mods.search': 'Search mods for this instance',
   'mods.back': 'Back to the mods',
+  'mods.alsoOn': 'Also turned on, because it needs them: {names}.',
+  'mods.alsoOff': 'Also turned off, because they need it: {names}.',
   'mods.updated': 'Mods updated.',
 
   'worlds.empty': 'No worlds yet.',
