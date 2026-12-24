@@ -18,6 +18,8 @@ tauri-build = { version = "2.7.4", features = [] }
 [dependencies]
 tauri = { version = "2.12.5", features = [] }
 serde = { version = "1.0.229", features = ["derive"] }
+thiserror = "2.0.21"
+veyra-launcher-core = { path = "../../../crates/launcher-core" }
 
 [lints]
 workspace = true

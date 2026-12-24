@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Launcher translations. Language codes are Minecraft's (e.g. es_es), so the same code is written to the game.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { en_us, type MessageKey, type Messages } from './en_us';
 import { es_es } from './es_es';
 import { MINECRAFT_LANGUAGES } from './languages';
 
 const TRANSLATIONS: Record<string, Messages> = { en_us, es_es };
-const STORAGE_KEY = 'veyra.language';
 
 /** Translations for a code: exact match first, then another variant of the same language (es_mx → es_es). */
 function translationFor(code: string): Messages | undefined {
@@ -31,36 +30,23 @@ function systemLanguage(): string {
   return codes.find((c) => c.split('_')[0] === prefix) ?? 'en_us';
 }
 
-function savedLanguage(): string | null {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    return value && MINECRAFT_LANGUAGES.some((l) => l.code === value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
 interface I18n {
   language: string;
-  setLanguage: (code: string) => void;
   t: Translate;
 }
 
 const I18nContext = createContext<I18n | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState(() => savedLanguage() ?? systemLanguage());
+interface ProviderProps {
+  /** Chosen language, or null to follow the system. */
+  chosen: string | null;
+  children: ReactNode;
+}
 
-  const setLanguage = useCallback((code: string) => {
-    setLanguageState(code);
-    try {
-      localStorage.setItem(STORAGE_KEY, code);
-    } catch {
-      // Storage can be unavailable; the choice still applies for this session.
-    }
-  }, []);
+export function I18nProvider({ chosen, children }: ProviderProps) {
+  const language = MINECRAFT_LANGUAGES.find((l) => l.code === chosen)?.code ?? systemLanguage();
 
   const t = useCallback<Translate>(
     (key, params) => {
@@ -79,7 +65,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = info?.rtl && isTranslated(language) ? 'rtl' : 'ltr';
   }, [language]);
 
-  const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
+  const value = useMemo(() => ({ language, t }), [language, t]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

@@ -1,55 +1,66 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import type { SVGProps } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 
-const base = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+type IconProps = SVGProps<SVGSVGElement>;
 
-export const HomeIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} {...p}><path d="M4 11.5 12 5l8 6.5" /><path d="M6.5 10v9h11v-9" /></svg>
-);
-export const SettingsIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} {...p}><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></svg>
-);
-export const ChevronIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} width={16} height={16} {...p}><path d="m6 9 6 6 6-6" /></svg>
-);
+const icon = (shape: ReactNode) =>
+  function Icon(props: IconProps) {
+    return (
+      <svg
+        width={16}
+        height={16}
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+        {...props}
+      >
+        {shape}
+      </svg>
+    );
+  };
 
-/** VEYRA mark: a cut amethyst crystal forming a V. Placeholder until the owner picks a logo. */
-export const VeyraMark = (p: SVGProps<SVGSVGElement>) => (
-  <svg width={30} height={30} viewBox="0 0 32 32" aria-hidden {...p}>
-    <path d="M4 6h8l4 15 4-15h8L18 28h-4z" fill="#FFB02E" />
-    <path d="M12 6l4 15V6z" fill="#FFD27A" />
-    <path d="M20 6l-4 15 6-15z" fill="#FF6B4A" />
+/** VEYRA mark. */
+export const VeyraMark = (props: IconProps) => (
+  <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden {...props}>
+    <path d="M3 6h7.4L16 20.5 21.6 6H29l-9.6 21h-6.8z" />
   </svg>
 );
 
-export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>
+export const BackIcon = icon(<path d="M9.5 3.5 5 8l4.5 4.5" />);
+export const CheckIcon = icon(<path d="m3.5 8.5 3 3 6-7" />);
+export const ChevronIcon = icon(<path d="m4 10 4-4 4 4" />);
+export const FileIcon = icon(<path d="M4 2.500h5l3 3v8H4zM9 2.500v3h3" />);
+export const PlusIcon = icon(<path d="M8 3v10M3 8h10" />);
+export const SearchIcon = icon(
+  <>
+    <circle cx="7" cy="7" r="4.2" />
+    <path d="m10.2 10.2 3.3 3.3" />
+  </>,
 );
-export const UserIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} {...p}><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5" /></svg>
+export const SettingsIcon = icon(
+  <>
+    <path d="M2 5h7M13 5h1M2 11h1M7 11h7" />
+    <circle cx="11" cy="5" r="1.8" />
+    <circle cx="5" cy="11" r="1.8" />
+  </>,
 );
-export const PinIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} width={12} height={12} strokeWidth={2.2} {...p}><path d="M12 17v4M8 3h8l-1 6 3 4H6l3-4z" /></svg>
+export const RemoveIcon = icon(<path d="m5 5 6 6M11 5l-6 6" />);
+export const UserIcon = icon(
+  <>
+    <circle cx="8" cy="5.5" r="2.6" />
+    <path d="M3 13.6c.8-2.6 2.7-3.9 5-3.9s4.2 1.3 5 3.9" />
+  </>,
 );
 
-// Window controls: thin single-stroke glyphs, as in the reference layout (no button backgrounds).
-const win = { width: 14, height: 12, viewBox: '0 0 14 12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, 'aria-hidden': true } as const;
-export const MinimizeIcon = () => (
-  <svg {...win}><path d="M1.5 6h11" /></svg>
+/* Window buttons. */
+const windowIcon = (d: string) => () => (
+  <svg width={11} height={11} viewBox="0 0 11 11" fill="none" stroke="currentColor" aria-hidden>
+    <path d={d} />
+  </svg>
 );
-/** A landscape window with a heavier title bar. */
-export const MaximizeIcon = () => (
-  <svg {...win}><rect x="1.15" y="1.65" width="11.7" height="8.7" /><path d="M1.15 3h11.7" strokeWidth={1.6} /></svg>
-);
-export const RestoreIcon = () => (
-  <svg {...win}><rect x="1.15" y="3.65" width="9" height="6.7" /><path d="M1.15 4.8h9" strokeWidth={1.4} /><path d="M3.5 3.6V1.65h9.35v6.7H10.2" /></svg>
-);
-export const CloseIcon = () => (
-  <svg {...win}><path d="m2.5 1 9 10M11.5 1l-9 10" /></svg>
-);
-export const NotesIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} {...p}><path d="M7 3.5h8l3 3v14H7z" /><path d="M14.5 3.5v3.5H18M10 11h5M10 14h5M10 17h3" /></svg>
-);
-export const SlidersIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} {...p}><path d="M6 4v16M12 4v16M18 4v16" /><path d="M4 9h4M10 15h4M16 8h4" /></svg>
-);
+export const MinimizeIcon = windowIcon('M0 5.5h11');
+export const CloseIcon = windowIcon('m0 0 11 11M11 0 0 11');

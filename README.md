@@ -55,7 +55,7 @@ Launcher (also needs Node.js LTS and pnpm):
 cd apps/launcher && pnpm install && pnpm tauri dev
 ```
 
-To work on the UI alone in a browser: `pnpm dev` and open http://localhost:1420.
+The UI needs the Rust side, so it does not run in a plain browser.
 
 ## Contributing
 
