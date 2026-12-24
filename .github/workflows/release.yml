@@ -68,6 +68,8 @@ jobs:
           mkdir out
           cp target/release/bundle/nsis/*-setup.exe "out/Veyra-${GITHUB_REF_NAME#v}-setup.exe"
           cd out
+          # The page links to this name, which is the same in every release.
+          cp *-setup.exe Veyra-setup.exe
           sha256sum *.exe > SHA256SUMS
           # Installed launchers read this file from the latest release that is published.
           version="${GITHUB_REF_NAME#v}" \

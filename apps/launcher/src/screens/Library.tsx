@@ -13,7 +13,7 @@ import {
 } from '../backend';
 import { useI18n } from '../i18n';
 import { CloseIcon, FileIcon, SearchIcon } from '../icons';
-import { Cover, useProgressText, useSourceName } from '../ui';
+import { Cover, Progress, useProgressText, useSourceName } from '../ui';
 
 export interface Find {
   active: boolean;
@@ -194,15 +194,13 @@ function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
   )[status.kind];
 
   return (
-    <li className={`row${featured ? ' row-featured' : ''}`}>
+    <li className={`row${featured ? ' row-featured' : ''}`} data-status={status.kind}>
       <button className="row-main" data-game={id} onClick={() => onOpen(id)}>
         <Cover entry={game} />
         <RowText name={name} bad={idle && problem !== null}>
           {/* Its place is kept by a space. */}
           {idle && problem ? t(`error.${problem}`) : switcher ? '\u00a0' : detail}
-          {status.kind === 'installing' && (
-            <progress value={status.percent ?? undefined} max={100} aria-label={name} />
-          )}
+          {status.kind === 'installing' && <Progress percent={status.percent} label={name} />}
         </RowText>
       </button>
       {switcher && (

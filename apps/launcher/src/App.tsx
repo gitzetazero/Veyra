@@ -8,6 +8,7 @@ import { ConfirmDialog } from './screens/ConfirmDialog';
 import { GameView } from './screens/GameView';
 import { Library, NO_SEARCH } from './screens/Library';
 import { Settings } from './screens/Settings';
+import { transition } from './transition';
 import { UpdateNotice } from './UpdateNotice';
 import { WindowControls } from './WindowControls';
 
@@ -38,8 +39,14 @@ function Launcher() {
   }, [notice]);
 
   const openGame = useCallback((id: string) => {
-    lastOpened.current = id;
-    setView({ screen: 'game', id });
+    transition(
+      'open',
+      () => {
+        lastOpened.current = id;
+        setView({ screen: 'game', id });
+      },
+      id,
+    );
   }, []);
   const failed = useCallback(
     (problem: Problem) => {
@@ -83,7 +90,10 @@ function Launcher() {
             Veyra
           </span>
         ) : (
-          <button className="back" onClick={() => setView({ screen: 'library' })}>
+          <button
+            className="back"
+            onClick={() => transition('back', () => setView({ screen: 'library' }), game?.id)}
+          >
             <BackIcon />
             {t('nav.games')}
           </button>
@@ -147,8 +157,10 @@ function Launcher() {
           <button
             className="text-button"
             onClick={() => {
-              lastOpened.current = null;
-              setView({ screen: 'settings' });
+              transition('open', () => {
+                lastOpened.current = null;
+                setView({ screen: 'settings' });
+              });
             }}
           >
             <SettingsIcon />

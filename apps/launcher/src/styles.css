@@ -211,7 +211,7 @@ svg {
   border-top: 1px solid var(--line);
 }
 
-.update progress {
+.update .progress {
   flex: 1;
   margin: 0;
 }
@@ -627,45 +627,28 @@ svg {
   height: 52px;
 }
 
-progress {
+.progress {
   display: block;
-  appearance: none;
   width: 100%;
   height: 3px;
   margin-top: 6px;
-  border: 0;
   border-radius: 2px;
   overflow: hidden;
   background: var(--off);
 }
 
-progress::-webkit-progress-bar {
-  background: var(--off);
-}
-
-progress::-webkit-progress-value {
+.progress > * {
+  display: block;
+  height: 100%;
   background: var(--text);
 }
 
-/* What cannot be measured only shows that it goes on. */
-progress:indeterminate::-webkit-progress-bar {
-  background: linear-gradient(90deg, transparent, var(--text), transparent) 0 0 / 40% 100% no-repeat var(--off);
-  animation: going 1.4s ease-in-out infinite alternate;
+.progress-value {
+  transform-origin: left;
 }
 
-@keyframes going {
-  from {
-    background-position-x: 0;
-  }
-  to {
-    background-position-x: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  progress:indeterminate::-webkit-progress-bar {
-    animation: none;
-  }
+.progress-going {
+  width: 10%;
 }
 
 .empty {
@@ -738,6 +721,7 @@ progress:indeterminate::-webkit-progress-bar {
 }
 
 .tab {
+  position: relative;
   padding-block: 6px 10px;
   color: var(--muted);
 }
@@ -749,7 +733,14 @@ progress:indeterminate::-webkit-progress-bar {
 .tab[aria-current] {
   color: var(--text);
   font-weight: 600;
-  box-shadow: 0 2px var(--text);
+}
+
+.tab[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  background: var(--text);
 }
 
 .mod,
@@ -843,8 +834,12 @@ progress:indeterminate::-webkit-progress-bar {
 }
 
 .switch:checked::before {
-  margin-inline-start: 14px;
+  transform: translateX(14px);
   background: var(--bg);
+}
+
+[dir='rtl'] .switch:checked::before {
+  transform: translateX(-14px);
 }
 
 .download {
@@ -964,4 +959,299 @@ progress:indeterminate::-webkit-progress-bar {
 .btn-danger {
   background: var(--bad);
   color: #2b0d08;
+}
+
+/* ---------- Movement ---------- */
+
+/*
+ * Only opacity and transform: nothing is laid out or drawn again, so it stays smooth on computers that draw without a
+ * graphics card. Short, and only while something changes: what never ends would keep the processor busy. Windows can
+ * turn it off (Accessibility, Visual effects).
+ */
+:root {
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Goes a little too far and comes back. */
+  --spring: linear(0, 0.36 12%, 0.88 26%, 1.07 38%, 1.09 46%, 1.02 62%, 0.995 78%, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Opening Veyra: the logo unfolds and the instances arrive one after another. */
+  .brand path:first-child {
+    animation: arm 420ms var(--out) backwards;
+  }
+
+  .brand path:last-child {
+    transform-origin: 62% 100%;
+    animation: unfold 520ms 140ms var(--spring) backwards;
+  }
+
+  :root:not([data-move]) .library .row {
+    animation: arrive 420ms var(--out) backwards;
+    animation-delay: calc(60ms + 45ms * var(--place, 0));
+  }
+
+  .row:nth-child(2),
+  .mod:nth-child(2),
+  .account:nth-child(2) {
+    --place: 1;
+  }
+
+  .row:nth-child(3),
+  .mod:nth-child(3),
+  .account:nth-child(3) {
+    --place: 2;
+  }
+
+  .row:nth-child(4),
+  .mod:nth-child(4),
+  .account:nth-child(4) {
+    --place: 3;
+  }
+
+  .row:nth-child(5),
+  .mod:nth-child(5),
+  .account:nth-child(5) {
+    --place: 4;
+  }
+
+  .row:nth-child(n + 6),
+  .mod:nth-child(n + 6),
+  .account:nth-child(n + 6) {
+    --place: 5;
+  }
+
+  /* From one screen to another (transition.ts). The cover and the name travel; the rest gives way. */
+  .content {
+    view-transition-name: content;
+  }
+
+  .game-head .cover {
+    view-transition-name: cover;
+  }
+
+  .game-title h1 {
+    width: fit-content;
+    view-transition-name: name;
+  }
+
+  [data-move='tab'] .tab[aria-current]::after {
+    view-transition-name: tab;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 300ms;
+    animation-timing-function: var(--out);
+  }
+
+  /* What leaves is gone before the rest comes, so that they are never read one over the other. */
+  ::view-transition-old(root),
+  ::view-transition-old(name) {
+    animation: leave 70ms ease-in both;
+  }
+
+  ::view-transition-new(root),
+  ::view-transition-new(name) {
+    animation: appear 160ms 50ms ease-out both;
+  }
+
+  ::view-transition-old(content) {
+    animation: leave-left 80ms ease-in both;
+  }
+
+  ::view-transition-new(content) {
+    animation: from-right 320ms 60ms var(--out) both;
+  }
+
+  [data-move='back']::view-transition-old(content) {
+    animation-name: leave-right;
+  }
+
+  [data-move='back']::view-transition-new(content) {
+    animation-name: from-left;
+  }
+
+  [data-move='tab']::view-transition-old(content) {
+    animation: leave 60ms ease-in both;
+  }
+
+  [data-move='tab']::view-transition-new(content) {
+    animation: appear 180ms 40ms ease-out both;
+  }
+
+  /* Mods and worlds are read after the page opens. */
+  .game .mod {
+    animation: from-below 300ms var(--out) backwards;
+    animation-delay: calc(25ms * var(--place, 0));
+  }
+
+  .accounts:popover-open {
+    transform-origin: 40px 100%;
+    animation: grow 260ms var(--spring);
+  }
+
+  .accounts-below:popover-open {
+    transform-origin: 40px 0;
+  }
+
+  .accounts:popover-open .account {
+    animation: from-below 260ms var(--out) backwards;
+    animation-delay: calc(30ms * var(--place, 0));
+  }
+
+  .dialog[open] {
+    animation: grow 300ms var(--spring);
+  }
+
+  .dialog[open]::backdrop {
+    animation: appear 160ms ease-out;
+  }
+
+  .note,
+  .update {
+    animation: from-below 280ms var(--out);
+  }
+
+  .game-problem {
+    animation: shake 360ms ease-out;
+  }
+
+  /* What was pressed answers. */
+  .play,
+  .btn,
+  .row-action,
+  .cover {
+    transition: transform 320ms var(--spring);
+  }
+
+  .play:active:not(:disabled),
+  .btn:active:not(:disabled),
+  .row-action:active:not(:disabled) {
+    transform: scale(0.93);
+    transition-duration: 70ms;
+    transition-timing-function: ease-out;
+  }
+
+  .row:hover .cover {
+    transform: scale(1.06);
+  }
+
+  .row:active .cover {
+    transform: scale(0.96);
+  }
+
+  .row-action-quiet {
+    transition:
+      transform 320ms var(--spring),
+      opacity 110ms ease-out;
+  }
+
+  .switch::before {
+    transition: transform 340ms var(--spring);
+  }
+
+  /* An instance that starts installing or playing jumps. */
+  .row[data-status='installing'] .cover,
+  .row[data-status='running'] .cover {
+    animation: jump 520ms var(--out);
+  }
+
+  .progress-value {
+    transition: transform 260ms ease-out;
+  }
+}
+
+@keyframes arm {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes leave-left {
+  to {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@keyframes leave-right {
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+
+@keyframes from-right {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+
+@keyframes from-below {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes grow {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+@keyframes jump {
+  30% {
+    transform: translateY(-7px) scale(1.05);
+  }
+  62% {
+    transform: translateY(2px) scale(0.97);
+  }
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-5px);
+  }
+  55% {
+    transform: translateX(4px);
+  }
+  80% {
+    transform: translateX(-2px);
+  }
 }
