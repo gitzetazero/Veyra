@@ -28,7 +28,7 @@ use crate::{
     minecraft::{self, Version},
     modrinth,
     mods::{self, Mod},
-    net::{Http, Job},
+    net::{Http, Job, Progress, Step},
     official,
     search::{self, Results},
     settings::{MEMORY_GB, Settings},
@@ -694,7 +694,7 @@ impl Launcher {
             if matches!(then, Then::Play(_)) && nobody && game.source != Source::Horizon {
                 return Err(Error::SignIn("there are no accounts".into()));
             }
-            game.status = Status::Installing { percent: None };
+            game.status = Status::Installing(Progress::default());
             // Something may be broken if it went wrong last time.
             let thorough = game.problem.take().is_some() || !game.installed;
             data.jobs.insert(id.into(), Arc::clone(&job));
@@ -742,6 +742,7 @@ impl Launcher {
             self.sign_in_to_horizon(&horizon, job)?;
         }
         job.check()?;
+        self.show_step(horizon::ID, Step::Opening)?;
         let language = self.state().settings.language;
         let child = horizon.play(language.as_deref(), world.as_deref())?;
         drop(asking);
@@ -750,6 +751,7 @@ impl Launcher {
 
     /// Call it with `horizon` locked.
     fn sign_in_to_horizon(&self, horizon: &Horizon, job: &Job) -> Result {
+        self.show_step(horizon::ID, Step::SigningIn)?;
         let set_code = |code: Option<String>| {
             self.show(|data| {
                 data.state.horizon_code = code;
@@ -774,27 +776,7 @@ impl Launcher {
         install: impl FnOnce(&mut Game) -> Result<T>,
     ) -> Result<T> {
         let mut game = self.game(id)?;
-        let done = AtomicBool::new(false);
-        let result = thread::scope(|scope| {
-            scope.spawn(|| {
-                let mut shown = None;
-                while !done.load(Ordering::Relaxed) {
-                    let percent = job.percent();
-                    if percent != shown {
-                        shown = percent;
-                        // The game cannot leave the list while it is being installed.
-                        let _ = self.show(|data| {
-                            data.state.games.get_mut(id)?.status = Status::Installing { percent };
-                            Ok(())
-                        });
-                    }
-                    thread::sleep(Duration::from_millis(150));
-                }
-            });
-            let result = install(&mut game);
-            done.store(true, Ordering::Relaxed);
-            result
-        });
+        let result = self.showing(id, job, || install(&mut game));
         // What was learned is worth keeping even if it failed. The rest may have changed meanwhile.
         self.change(|data| {
             let known = data.state.games.get_mut(id)?;
@@ -807,8 +789,46 @@ impl Launcher {
         result
     }
 
+    /// Does `work` while showing the progress of `job`.
+    fn showing<T>(&self, id: &str, job: &Job, work: impl FnOnce() -> T) -> T {
+        let done = AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let mut shown = None;
+                while !done.load(Ordering::Relaxed) {
+                    let progress = job.progress();
+                    if shown != Some(progress) {
+                        shown = Some(progress);
+                        // The game cannot leave the list while it is being installed.
+                        let _ = self.show(|data| {
+                            data.state.games.get_mut(id)?.status = Status::Installing(progress);
+                            Ok(())
+                        });
+                    }
+                    thread::sleep(Duration::from_millis(150));
+                }
+            });
+            let result = work();
+            done.store(true, Ordering::Relaxed);
+            result
+        })
+    }
+
+    /// Shows what comes after installing.
+    fn show_step(&self, id: &str, step: Step) -> Result {
+        let progress = Progress {
+            step,
+            ..Progress::default()
+        };
+        self.show(|data| {
+            data.state.games.get_mut(id)?.status = Status::Installing(progress);
+            Ok(())
+        })
+    }
+
     /// Opens the game and waits until it closes.
     fn play(&self, id: &str, version: &Version, world: Option<&str>, job: &Job) -> Result {
+        self.show_step(id, Step::Opening)?;
         let player = self.player()?;
         job.check()?;
         let folder = self.folders.game(id)?;
@@ -1296,7 +1316,7 @@ mod tests {
         for status in [
             Status::Running,
             Status::Busy,
-            Status::Installing { percent: None },
+            Status::Installing(Progress::default()),
         ] {
             launcher.data().state.games.get_mut("pack")?.status = status;
             let refused = launcher.begin_update().map_err(|e| e.code());

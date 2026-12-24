@@ -270,6 +270,19 @@ svg {
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
 }
 
+/* Opens below the row it belongs to. */
+.accounts-below {
+  position-anchor: --horizon-accounts;
+  inset: auto;
+  top: calc(anchor(bottom) + 6px);
+  left: anchor(left);
+  max-height: 320px;
+}
+
+.account-title {
+  padding: 6px 10px;
+}
+
 .account-list {
   margin-bottom: 6px;
   padding-bottom: 6px;
@@ -483,6 +496,7 @@ svg {
 }
 
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   height: 62px;
@@ -490,8 +504,12 @@ svg {
   border-radius: var(--radius);
 }
 
-.row:hover,
-.row-featured {
+/* So that the backgrounds of two rows never touch. */
+.row + .row {
+  margin-top: 4px;
+}
+
+.row:hover {
   background: var(--raised);
 }
 
@@ -542,6 +560,38 @@ svg {
 
 .row-featured .row-name {
   font-size: 17px;
+}
+
+/* Over the second line of the row's text, which is itself a button. */
+.row-account {
+  position: absolute;
+  inset-inline-start: 68px;
+  bottom: 8px;
+  max-width: calc(100% - 180px);
+}
+
+.row-account .text-button {
+  gap: 6px;
+  max-width: 100%;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 13.5px;
+  anchor-name: --horizon-accounts;
+}
+
+.row-account .text-button:hover {
+  color: var(--text);
+}
+
+.row-account .text-button .face {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+/* It opens downwards. */
+.row-account .text-button > svg:last-child {
+  rotate: 180deg;
 }
 
 /* The action of a quiet row shows when the row is pointed at or focused. */
@@ -595,6 +645,27 @@ progress::-webkit-progress-bar {
 
 progress::-webkit-progress-value {
   background: var(--text);
+}
+
+/* What cannot be measured only shows that it goes on. */
+progress:indeterminate::-webkit-progress-bar {
+  background: linear-gradient(90deg, transparent, var(--text), transparent) 0 0 / 40% 100% no-repeat var(--off);
+  animation: going 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes going {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress:indeterminate::-webkit-progress-bar {
+    animation: none;
+  }
 }
 
 .empty {

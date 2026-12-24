@@ -7,6 +7,7 @@ use crate::{
     error::{Error, Result},
     horizon,
     loader::Loader,
+    net::Progress,
 };
 
 /// The official VEYRA game: always first, can be reset but never removed or duplicated.
@@ -43,10 +44,7 @@ pub enum Status {
     New,
     #[default]
     Ready,
-    /// `percent` is missing until it is known how much there is to download.
-    Installing {
-        percent: Option<u8>,
-    },
+    Installing(Progress),
     /// Its files are being changed. It takes a moment and cannot be cancelled.
     Busy,
     Running,
@@ -309,7 +307,7 @@ mod tests {
         for status in [
             Status::Running,
             Status::Busy,
-            Status::Installing { percent: None },
+            Status::Installing(Progress::default()),
         ] {
             lib.get_mut("a")?.status = status;
             assert!(matches!(lib.remove("a"), Err(Error::Busy)));

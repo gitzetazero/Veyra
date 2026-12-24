@@ -27,9 +27,39 @@ const WORKERS: usize = 16;
 const ATTEMPTS: u32 = 4;
 const JSON_LIMIT: u64 = 64 << 20;
 
+/// What an installation is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Step {
+    /// Finding out what is missing.
+    #[default]
+    Checking,
+    Downloading,
+    /// Putting what was downloaded in place.
+    Finishing,
+    /// Horizon downloads itself, without saying how much is left.
+    GettingHorizon,
+    /// Horizon makes its files from Minecraft's.
+    BuildingHorizon,
+    SigningIn,
+    Opening,
+}
+
+/// How far an installation is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    pub step: Step,
+    /// Of this step. Missing if it cannot be measured.
+    pub percent: Option<u8>,
+    pub done_mb: u64,
+    pub total_mb: u64,
+}
+
 /// Progress of an installation, shared with whoever shows it or cancels it.
 #[derive(Debug, Default)]
 pub struct Job {
+    step: Mutex<Step>,
     done: AtomicU64,
     total: AtomicU64,
     shown: AtomicU8,
@@ -49,13 +79,33 @@ impl Job {
         Ok(())
     }
 
-    /// Everything is downloaded, and what comes next cannot be measured.
-    pub fn downloaded(&self) {
-        self.total.store(0, Ordering::Relaxed);
+    /// Starts something that cannot be measured.
+    pub fn step(&self, step: Step) {
+        self.measure(step, 0);
+    }
+
+    fn measure(&self, step: Step, total: u64) {
+        let mut now = self.step.lock().unwrap_or_else(PoisonError::into_inner);
+        *now = step;
+        self.total.store(total, Ordering::Relaxed);
+        self.done.store(0, Ordering::Relaxed);
+        self.shown.store(0, Ordering::Relaxed);
+    }
+
+    pub fn progress(&self) -> Progress {
+        let step = self.step.lock().unwrap_or_else(PoisonError::into_inner);
+        let total = self.total.load(Ordering::Relaxed);
+        let mb = |bytes: u64| bytes.div_ceil(1_000_000);
+        Progress {
+            step: *step,
+            percent: self.percent(),
+            done_mb: mb(self.done.load(Ordering::Relaxed).min(total)),
+            total_mb: mb(total),
+        }
     }
 
     /// Below 100, and never goes back. `None` until there is something to download.
-    pub fn percent(&self) -> Option<u8> {
+    fn percent(&self) -> Option<u8> {
         let total = self.total.load(Ordering::Relaxed);
         if total == 0 {
             return None;
@@ -258,8 +308,13 @@ impl Http {
         // Big ones first, so that none is left alone at the end.
         missing.sort_by_key(|d| std::cmp::Reverse(d.size));
         let sizes = missing.iter().map(|d| d.size.unwrap_or(0).max(1));
-        job.total.fetch_add(sizes.sum(), Ordering::Relaxed);
-        in_parallel(&missing, job, |item| self.fetch(item, job))
+        if missing.is_empty() {
+            return Ok(());
+        }
+        job.measure(Step::Downloading, sizes.sum());
+        in_parallel(&missing, job, |item| self.fetch(item, job))?;
+        job.step(Step::Finishing);
+        Ok(())
     }
 
     fn fetch(&self, item: &Download, job: &Job) -> Result {
@@ -404,6 +459,18 @@ mod tests {
         assert_eq!(job.percent(), Some(50));
         job.done.store(400, Ordering::Relaxed);
         assert_eq!(job.percent(), Some(99));
+        // Another download starts again from nothing.
+        job.measure(Step::Downloading, 5_500_000);
+        job.done.store(2_000_001, Ordering::Relaxed);
+        let progress = Progress {
+            step: Step::Downloading,
+            percent: Some(36),
+            done_mb: 3,
+            total_mb: 6,
+        };
+        assert_eq!(job.progress(), progress);
+        job.step(Step::Opening);
+        assert_eq!((job.progress().step, job.percent()), (Step::Opening, None));
     }
 
     #[test]

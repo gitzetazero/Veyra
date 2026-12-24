@@ -23,7 +23,7 @@ use crate::{
     loader::hide_console,
     microsoft::now,
     minecraft::Version,
-    net::{Download, Hash, Http, Job},
+    net::{Download, Hash, Http, Job, Step},
     options,
 };
 
@@ -198,8 +198,8 @@ impl Horizon {
                 hash,
                 Some(asset.size),
             );
-            // Its size is not shown: most of what there is to download is not known yet.
-            http.download(vec![file], true, &Job::default())?;
+            http.download(vec![file], true, job)?;
+            job.step(Step::GettingHorizon);
             files::unzip(&mut files::open_zip(&zip)?, |name| {
                 (name == "horizon-launcher.exe").then(|| Ok(self.program()))
             })?;
@@ -215,6 +215,7 @@ impl Horizon {
             .ok_or_else(|| Error::Corrupt("Horizon has no versions".into()))?
             .tag;
         if saved.version != version || !game.installed {
+            job.step(Step::GettingHorizon);
             self.run(&["install", &version], job)?;
             let folder = files::join(&self.own.join("versions"), &version)?;
             let lock: Option<Lock> = files::read_json(&folder.join("research-lock.json"))?;
@@ -227,7 +228,7 @@ impl Horizon {
             let mut list = minecraft.downloads(folders)?;
             list.extend(minecraft.assets(http, folders)?);
             http.download(list, true, job)?;
-            job.downloaded();
+            job.step(Step::BuildingHorizon);
             let shared = folders.versions();
             let shared = shared.parent().unwrap_or(&folders.root).to_string_lossy();
             self.run(
@@ -325,9 +326,8 @@ impl Horizon {
         let create = |path: &Path| fs::File::create(path).map_err(Error::disk(path));
         let [out, log] = self.output();
         let program = self.program();
-        let mut command = Command::new(&program);
+        let mut command = in_hidden_console(&program, arguments);
         command
-            .args(arguments)
             .current_dir(&self.own)
             .env("HORIZON_HOME", &self.home)
             .env("HORIZON_LAUNCHER_HOME", &self.own)
@@ -388,8 +388,8 @@ pub fn close(pid: u32, force: bool) {
     #[cfg(windows)]
     if !force {
         let mut asked = false;
-        for child in children(pid) {
-            asked |= close_windows(child);
+        for process in started_by(pid) {
+            asked |= close_windows(process);
         }
         if asked {
             return;
@@ -400,6 +400,47 @@ pub fn close(pid: u32, force: bool) {
     hide_console(&mut command);
     // If it fails, it had already ended.
     let _ = command.stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+/// Horizon's launcher shares the console of who starts it with the game, which is a console program. Without one,
+/// Windows opens a console window next to the game. VEYRA has none, so `cmd` starts it from one that is not shown.
+#[cfg(windows)]
+fn in_hidden_console(program: &Path, arguments: &[&str]) -> Command {
+    use std::{fmt::Write, os::windows::process::CommandExt};
+    let mut command = Command::new("cmd.exe");
+    // `cmd` puts the variables in after reading the line, so nothing in a world's name can be taken for a command.
+    let mut line = String::from("\"!VEYRA_PROGRAM!\"");
+    command.env("VEYRA_PROGRAM", program);
+    for (index, argument) in arguments.iter().enumerate() {
+        command.env(format!("VEYRA_ARGUMENT_{index}"), argument);
+        // Writing to a text does not fail.
+        let _ = write!(line, " \"!VEYRA_ARGUMENT_{index}!\"");
+    }
+    command.raw_arg(format!("/D /V:ON /S /C \"{line}\""));
+    command
+}
+
+#[cfg(not(windows))]
+fn in_hidden_console(program: &Path, arguments: &[&str]) -> Command {
+    let mut command = Command::new(program);
+    command.args(arguments);
+    command
+}
+
+/// The processes that a process started, and the ones that those started, that are still running.
+#[cfg(windows)]
+fn started_by(pid: u32) -> Vec<u32> {
+    let mut found = children(pid);
+    let mut next = 0;
+    while let Some(&process) = found.get(next) {
+        next += 1;
+        for child in children(process) {
+            if child != pid && !found.contains(&child) {
+                found.push(child);
+            }
+        }
+    }
+    found
 }
 
 /// The processes that a process started and are still running.
@@ -553,6 +594,30 @@ mod account_tests {
             read(r#"{"accounts":[],"owner":false}"#)?,
             Accounts::default()
         );
+        Ok(())
+    }
+}
+
+#[cfg(all(test, windows))]
+mod console_tests {
+    use super::*;
+    use crate::files::testing::TempFolder;
+
+    #[test]
+    fn arguments_arrive_as_they_are_and_the_exit_code_comes_back() -> Result {
+        let temp = TempFolder::new("horizon console & co");
+        // It answers with its second argument, and fails.
+        let script = temp.0.join("say it.cmd");
+        files::write(
+            &script,
+            b"@echo off\r\nsetlocal DisableDelayedExpansion\r\nset \"V=%~2\"\r\nset V\r\nexit 7\r\n",
+        )?;
+        let mut command = in_hidden_console(&script, &["play", "--world=a (1) !x! ^y"]);
+        hide_console(&mut command);
+        let output = command.output().map_err(Error::disk(&script))?;
+        let said = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert!(said.contains("V=--world=a (1) !x! ^y"), "{said}");
+        assert_eq!(output.status.code(), Some(7));
         Ok(())
     }
 }
