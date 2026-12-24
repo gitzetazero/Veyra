@@ -9,7 +9,7 @@ export const es_es: Messages = {
   'common.cancel': 'Cancelar',
   'common.deleteWorlds': 'Borrar también mis mundos',
 
-  'search.placeholder': 'Busca o pega un enlace de Modrinth',
+  'search.placeholder': 'Busca un modpack o pega un enlace de Modrinth',
   'search.close': 'Cerrar la búsqueda',
   'search.openFile': 'Abrir archivo',
   'search.browse': 'Modpacks',
@@ -22,7 +22,13 @@ export const es_es: Messages = {
   'install.actionFor': 'Instalar {name}',
   'install.done': 'Instalado',
   'install.preparing': 'Preparando…',
-  'install.progress': 'Instalando, {percent} %',
+  'install.checking': 'Comprobando archivos…',
+  'install.downloading': 'Descargando, {done} de {total} MB',
+  'install.finishing': 'Terminando de instalar…',
+  'install.gettingHorizon': 'Descargando Horizon…',
+  'install.buildingHorizon': 'Preparando Horizon, puede tardar un minuto…',
+  'install.signingIn': 'Esperando a que inicies sesión…',
+  'install.opening': 'Abriendo Minecraft…',
   'install.retry': 'Reintentar',
   'install.cancel': 'Cancelar instalación',
 
@@ -87,7 +93,7 @@ export const es_es: Messages = {
   'horizon.website': 'Ver playhorizon.dev',
   'horizon.page': 'Web de Horizon',
   'horizon.accounts': 'Cuentas de Horizon',
-  'horizon.accountsHelp': 'Cuentas de Horizon. No son las mismas que las de Veyra.',
+  'horizon.addAccount': 'Añadir cuenta',
   'horizon.signIn': 'Inicia sesión en Horizon',
   'horizon.signInHelp':
     'Horizon usa su propia sesión y solo te la pide una vez por cuenta. Escribe este código en la página que se ha abierto:',

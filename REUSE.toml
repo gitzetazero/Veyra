@@ -38,3 +38,10 @@ path = "apps/launcher/public/horizon.svg"
 precedence = "override"
 SPDX-FileCopyrightText = "Horizon Team and contributors"
 SPDX-License-Identifier = "LGPL-3.0-or-later"
+
+# The page's font.
+[[annotations]]
+path = "site/assets/figtree.woff2"
+precedence = "override"
+SPDX-FileCopyrightText = "2022 The Figtree Project Authors"
+SPDX-License-Identifier = "OFL-1.1"

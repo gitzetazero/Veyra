@@ -21,8 +21,15 @@ export type Status =
   /** Its files are being changed. It takes a moment. */
   | { kind: 'busy' }
   | { kind: 'running' }
-  /** `percent` is null until it is known how much there is to download. */
-  | { kind: 'installing'; percent: number | null };
+  | ({ kind: 'installing' } & Progress);
+
+export interface Progress {
+  step: 'checking' | 'downloading' | 'finishing' | 'gettingHorizon' | 'buildingHorizon' | 'signingIn' | 'opening';
+  /** Of this step. Null if it cannot be measured. */
+  percent: number | null;
+  doneMb: number;
+  totalMb: number;
+}
 
 /** Which message explains a failure. */
 export type Problem =

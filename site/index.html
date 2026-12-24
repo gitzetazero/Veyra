@@ -1,0 +1,129 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Veyra, the small launcher for Minecraft: Java Edition</title>
+    <meta name="description" content="One small window with all your Minecraft instances. Free, open source, no ads and no telemetry. For Windows 10 and 11." />
+    <meta name="theme-color" content="#f0f0ef" />
+    <meta property="og:title" content="Veyra, the small launcher for Minecraft: Java Edition" />
+    <meta property="og:description" content="One small window with all your Minecraft instances. Free, open source, no ads and no telemetry. For Windows 10 and 11." />
+    <meta property="og:image" content="https://gitzetazero.github.io/Veyra/assets/banner.png" />
+    <meta property="og:url" content="https://gitzetazero.github.io/Veyra/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://gitzetazero.github.io/Veyra/" />
+    <link rel="alternate" hreflang="en" href="https://gitzetazero.github.io/Veyra/" />
+    <link rel="alternate" hreflang="es" href="https://gitzetazero.github.io/Veyra/es/" />
+    <link rel="icon" href="assets/icon.svg" />
+    <link rel="preload" href="assets/figtree.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="assets/page.css" />
+    <script src="assets/download.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <div class="bar">
+          <span class="brand"><svg width="24" height="24" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M2.5 6h8.6L20 27h-7.6z"/><path d="M20.9 6h8.6L20 27l-4.15-9.8z" opacity=".5"/></svg> Veyra</span>
+          <a href="https://github.com/gitzetazero/Veyra">Source code</a>
+          <a href="es/" hreflang="es" lang="es">Español</a>
+        </div>
+        <div class="opening">
+          <div class="offer">
+            <h1>The small Minecraft launcher</h1>
+            <p>One window with all your instances. Open it, press Play, and that is it.</p>
+            <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest">Download for Windows</a>
+            <p class="needs">Free. Windows 10 or 11, 64-bit.</p>
+          </div>
+          <img class="window" src="assets/library-en.png" width="440" height="600" alt="The Veyra window: VEYRA with a Play button, Horizon and two versions of Minecraft." />
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="wrap">
+        <h2>Four ways to play</h2>
+        <ul class="instances">
+          <li>
+            <img src="assets/icon.svg" alt="">
+            <h3>VEYRA</h3>
+            <p>The official version. Minecraft with mods that make it run faster, installed the first time you open the launcher.</p>
+          </li>
+          <li>
+            <img src="assets/block.svg" alt="">
+            <h3>Minecraft</h3>
+            <p>On its own, from 1.7.10 to the newest version.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#3a3d40"/><path d="M14 14h16v16H14zM34 14h16v16H34zM14 34h16v16H14zM40 34h4v6h6v4h-6v6h-4v-6h-6v-4h6z" fill="#f0f0ef"/></svg>
+            <h3>Modpacks</h3>
+            <p>Search Modrinth, paste a link or open a <code>.mrpack</code> file. Fabric, Quilt, Forge and NeoForge.</p>
+          </li>
+          <li>
+            <img src="assets/horizon.svg" alt="">
+            <h3>Horizon</h3>
+            <p>Minecraft rewritten in Rust by the Horizon Team. It is only installed if you want it.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="wrap pair">
+        <img class="window" src="assets/mods-en.png" width="440" height="600" loading="lazy" alt="The page of VEYRA: a large Play button and its mods, each with a switch." />
+        <div>
+          <h2>Mods with a switch</h2>
+          <p>Turn each mod on or off, add more and update them from the same page.</p>
+          <p>In Fabric instances, mods that need each other go together: turn Sodium off and Iris goes off with it, so the game still starts.</p>
+        </div>
+      </section>
+
+      <section class="wrap without">
+        <h2>No ads.<br>No telemetry.<br>No shop.</h2>
+        <p>Veyra only connects to what it needs: Mojang and Microsoft for the game and your account, Modrinth and the mod loaders for mods, and GitHub for Horizon and new versions.</p>
+      </section>
+
+      <section class="wrap halves">
+        <div>
+          <h2>Your accounts, one click away</h2>
+          <p>Keep several accounts and change between them from the main window. Horizon has its own, below its name.</p>
+          <p>You need a Minecraft account you have bought. After adding it you can also add No Premium accounts.</p>
+        </div>
+        <div>
+          <h2>Your files stay yours</h2>
+          <p>Veyra never touches your <code>.minecraft</code> folder. Each instance has its own.</p>
+          <p>Every download is checked before it is used, sign-ins are kept encrypted, and you only type your Microsoft password on Microsoft’s page.</p>
+        </div>
+      </section>
+
+      <section class="wrap questions">
+        <h2>Before you download</h2>
+        <dl>
+          <dt>Why does Windows warn me?</dt>
+          <dd>The installer does not have a Windows certificate yet. If you see “Windows protected your PC”, choose More info and then Run anyway. The checksum is on the release page.</dd>
+          <dt>Does it update itself?</dt>
+          <dd>It tells you when there is a new version and installs it when you press Update.</dd>
+          <dt>Is there a version for Mac or Linux?</dt>
+          <dd>Not for now. Only Windows, 64-bit.</dd>
+          <dt>Can I see how it is made?</dt>
+          <dd>Yes. It is written in Rust and <a href="https://github.com/gitzetazero/Veyra">all the code is on GitHub</a>, under the GPL-3.0 licence.</dd>
+        </dl>
+      </section>
+
+      <div class="end">
+        <div class="wrap">
+          <h2>Try it</h2>
+          <p>A few megabytes to download, and no administrator rights needed.</p>
+          <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest">Download for Windows</a>
+        </div>
+      </div>
+    </main>
+
+    <footer class="wrap">
+      <nav>
+        <a href="https://github.com/gitzetazero/Veyra/releases">Releases</a>
+        <a href="https://github.com/gitzetazero/Veyra">Source code</a>
+        <a href="https://github.com/gitzetazero/Veyra/issues">Report a problem</a>
+      </nav>
+      <p>Veyra is not affiliated with or endorsed by Mojang Studios, Microsoft, Modrinth or the Horizon Team. “Minecraft” is a trademark of Mojang Synergies AB.</p>
+    </footer>
+  </body>
+</html>

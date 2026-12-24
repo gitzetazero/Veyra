@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { find as search, openFile, useAnswer, type Action, type Game, type Problem, type Results } from '../backend';
+import { AccountSwitcher } from '../AccountSwitcher';
+import {
+  find as search,
+  openFile,
+  useAnswer,
+  type Accounts,
+  type Action,
+  type Game,
+  type Problem,
+  type Results,
+} from '../backend';
 import { useI18n } from '../i18n';
 import { CloseIcon, FileIcon, SearchIcon } from '../icons';
 import { Cover, useProgressText, useSourceName } from '../ui';
@@ -13,6 +23,8 @@ export const NO_SEARCH: Find = { active: false, query: '' };
 
 interface Props {
   games: Game[];
+  /** The accounts signed in to Horizon, once they are known. */
+  horizonAccounts: Accounts | null;
   dispatch: (action: Action) => void;
   find: Find;
   onFind: (find: Find) => void;
@@ -22,7 +34,7 @@ interface Props {
   onFailed: (problem: Problem) => void;
 }
 
-export function Library({ games, dispatch, find, onFind, focusId, onOpen, onFailed }: Props) {
+export function Library({ games, horizonAccounts, dispatch, find, onFind, focusId, onOpen, onFailed }: Props) {
   const { t } = useI18n();
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -48,7 +60,14 @@ export function Library({ games, dispatch, find, onFind, focusId, onOpen, onFail
     }, onFailed);
 
   const gameRow = (game: Game, featured: boolean) => (
-    <GameRow key={game.id} game={game} featured={featured} dispatch={dispatch} onOpen={onOpen} />
+    <GameRow
+      key={game.id}
+      game={game}
+      accounts={game.source === 'horizon' ? horizonAccounts : null}
+      featured={featured}
+      dispatch={dispatch}
+      onOpen={onOpen}
+    />
   );
   const foundRow = (entry: Results['found'][number]) => (
     <li key={entry.id} className="row">
@@ -139,19 +158,23 @@ export function RowText({ name, bad, children }: { name: string; bad?: boolean; 
 
 interface GameRowProps {
   game: Game;
+  /** Its own accounts, if it does not use VEYRA's. */
+  accounts: Accounts | null;
   /** Larger row whose main button is always visible. */
   featured: boolean;
   dispatch: (action: Action) => void;
   onOpen: (id: string) => void;
 }
 
-function GameRow({ game, featured, dispatch, onOpen }: GameRowProps) {
+function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
   const { t } = useI18n();
   const sourceName = useSourceName();
   const progressText = useProgressText();
   const { id, name, status, problem } = game;
   const idle = status.kind === 'new' || status.kind === 'ready';
 
+  // Who plays takes the place of the second line.
+  const switcher = status.kind === 'ready' && !problem ? accounts : null;
   const detail = {
     new: game.source === 'horizon' ? t('horizon.summary') : t('game.notInstalled'),
     ready: [sourceName(game.source), game.minecraft].filter(Boolean).join(', '),
@@ -175,12 +198,18 @@ function GameRow({ game, featured, dispatch, onOpen }: GameRowProps) {
       <button className="row-main" data-game={id} onClick={() => onOpen(id)}>
         <Cover entry={game} />
         <RowText name={name} bad={idle && problem !== null}>
-          {idle && problem ? t(`error.${problem}`) : detail}
-          {status.kind === 'installing' && status.percent !== null && (
-            <progress value={status.percent} max={100} aria-label={name} />
+          {/* Its place is kept by a space. */}
+          {idle && problem ? t(`error.${problem}`) : switcher ? '\u00a0' : detail}
+          {status.kind === 'installing' && (
+            <progress value={status.percent ?? undefined} max={100} aria-label={name} />
           )}
         </RowText>
       </button>
+      {switcher && (
+        <div className="row-account">
+          <AccountSwitcher horizon accounts={switcher} />
+        </div>
+      )}
       {button && (
         <button
           className={featured && idle ? 'play' : `row-action${button[2] ? ' row-action-quiet' : ''}`}

@@ -4,6 +4,7 @@ import { act, type Account, type Accounts, type Action, type Problem } from './b
 import { useI18n } from './i18n';
 import { CheckIcon, ChevronIcon, PlusIcon, RemoveIcon, UserIcon } from './icons';
 
+/** The menu with VEYRA's accounts. */
 export const ACCOUNTS_MENU = 'accounts';
 
 /** The face of the account's skin. */
@@ -17,17 +18,17 @@ interface Props {
   code?: string | null;
   /** Why the last sign-in failed. */
   problem?: Problem | null;
-  /** They are Horizon's accounts. All of them are Premium, and its page shows the code and the problems. */
+  /** They are Horizon's accounts. All of them are Premium, and the code and the problems are shown elsewhere. */
   horizon?: boolean;
-  disabled?: boolean;
 }
 
-/** The account in use and, above it, a menu to change, add and remove accounts. */
-export function AccountSwitcher({ accounts, code = null, problem = null, horizon = false, disabled }: Props) {
+/** The account in use and a menu to change, add and remove accounts. */
+export function AccountSwitcher({ accounts, code = null, problem = null, horizon = false }: Props) {
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [refused, setRefused] = useState<Problem | null>(null);
+  const id = horizon ? 'horizon-accounts' : ACCOUNTS_MENU;
   const menu = useRef<HTMLDivElement>(null);
   const active = accounts.list.find((a) => a.id === accounts.active);
   const error = refused ?? problem;
@@ -62,7 +63,7 @@ export function AccountSwitcher({ accounts, code = null, problem = null, horizon
       >
         <Face account={account} />
         <span className="account-name">{account.name}</span>
-        <span className="muted">{t(`account.${account.kind}`)}</span>
+        {!horizon && <span className="muted">{t(`account.${account.kind}`)}</span>}
         {account === active && <CheckIcon />}
       </button>
       <button
@@ -77,17 +78,21 @@ export function AccountSwitcher({ accounts, code = null, problem = null, horizon
 
   return (
     <>
-      <button className="text-button" popoverTarget={ACCOUNTS_MENU} disabled={disabled}>
+      <button
+        className="text-button"
+        popoverTarget={id}
+        aria-label={horizon ? `${t('horizon.accounts')}: ${active?.name ?? t('account.signIn')}` : undefined}
+      >
         {active ? <Face account={active} /> : <UserIcon />}
         <span className="account-name">{active?.name ?? t('account.signIn')}</span>
         <ChevronIcon />
       </button>
       <div
         ref={menu}
-        id={ACCOUNTS_MENU}
+        id={id}
         tabIndex={-1}
         popover="auto"
-        className="accounts"
+        className={horizon ? 'accounts accounts-below' : 'accounts'}
         role="group"
         aria-label={t(horizon ? 'horizon.accounts' : 'account.title')}
         onToggle={() => {
@@ -95,7 +100,7 @@ export function AccountSwitcher({ accounts, code = null, problem = null, horizon
           setRefused(null);
         }}
       >
-        {horizon && <p className="account-help muted">{t('horizon.accountsHelp')}</p>}
+        {horizon && <p className="account-title muted">{t('horizon.accounts')}</p>}
         {accounts.list.length > 0 && <ul className="account-list">{accounts.list.map(row)}</ul>}
         {code ? (
           <div className="sign-in" role="status">
@@ -113,7 +118,7 @@ export function AccountSwitcher({ accounts, code = null, problem = null, horizon
         ) : (
           <button className="account-add" onClick={addPremium}>
             <PlusIcon />
-            {t('account.addPremium')}
+            {t(horizon ? 'horizon.addAccount' : 'account.addPremium')}
           </button>
         )}
         {horizon ? null : adding ? (

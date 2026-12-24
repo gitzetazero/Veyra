@@ -147,11 +147,12 @@ function MainButton({ game: { id, status, problem }, dispatch }: Pick<Props, 'ga
   const { t } = useI18n();
   const progressText = useProgressText();
   if (status.kind === 'installing' || status.kind === 'busy') {
+    // Without a value, the bar moves to show that something is happening.
     const percent = status.kind === 'installing' ? status.percent : null;
     return (
       <div className="download">
         <p>{progressText(status)}</p>
-        <progress value={percent ?? 0} max={100} aria-label={progressText(status)} />
+        <progress value={percent ?? undefined} max={100} aria-label={progressText(status)} />
         {status.kind === 'installing' && (
           <div className="download-actions">
             <button className="row-action" onClick={() => void dispatch({ type: 'cancel', id })}>

@@ -62,13 +62,16 @@ function Launcher() {
   const screen = view.screen === 'game' && !game ? 'library' : view.screen;
 
   // Horizon has its own accounts. Whose face it is, only VEYRA may know.
-  const horizon = game?.source === 'horizon' ? game : undefined;
-  const horizonAccounts = horizon && state.horizonAccounts;
-  const unknown = horizon?.status.kind === 'ready' && !state.horizonAccounts;
+  const unknown = !state.horizonAccounts && games.some((g) => g.source === 'horizon' && g.status.kind === 'ready');
   useEffect(() => {
-    if (unknown) void dispatch({ type: 'lookAtHorizon' });
-  }, [unknown, dispatch]);
+    // Nobody asked for it, so if it fails they are only not shown.
+    if (unknown) act({ type: 'lookAtHorizon' }).catch(() => undefined);
+  }, [unknown]);
   const face = (id: string) => accounts.list.find((a) => a.id === id)?.face ?? null;
+  const horizonAccounts = state.horizonAccounts && {
+    ...state.horizonAccounts,
+    list: state.horizonAccounts.list.map((a) => ({ ...a, face: face(a.id) })),
+  };
 
   return (
     <div className="app">
@@ -92,6 +95,7 @@ function Launcher() {
         {screen === 'library' && (
           <Library
             games={games}
+            horizonAccounts={horizonAccounts}
             dispatch={dispatch}
             find={find}
             onFind={setFind}
@@ -135,16 +139,6 @@ function Launcher() {
             installUpdate().catch(failed);
           }}
         />
-      )}
-
-      {horizonAccounts && (
-        <footer className="footer">
-          <AccountSwitcher
-            horizon
-            accounts={{ ...horizonAccounts, list: horizonAccounts.list.map((a) => ({ ...a, face: face(a.id) })) }}
-            disabled={horizon.status.kind !== 'ready'}
-          />
-        </footer>
       )}
 
       {screen === 'library' && (

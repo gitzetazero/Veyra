@@ -26,7 +26,8 @@ const icon = (shape: ReactNode) =>
 /** VEYRA mark. */
 export const VeyraMark = (props: IconProps) => (
   <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden {...props}>
-    <path d="M3 6h7.4L16 20.5 21.6 6H29l-9.6 21h-6.8z" />
+    <path d="M2.5 6h8.6L20 27h-7.6z" />
+    <path d="M20.9 6h8.6L20 27l-4.15-9.8z" opacity={0.5} />
   </svg>
 );
 

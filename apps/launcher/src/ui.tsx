@@ -9,6 +9,7 @@ export function Cover({ entry }: { entry: Pick<Entry, 'name' | 'source' | 'cover
   // Covers come from the internet, which may not be there.
   const [broken, setBroken] = useState(false);
   if (entry.source === 'horizon') return <img className="cover" src="/horizon.svg" alt="" />;
+  if (entry.source === 'mojang') return <img className="cover" src="/block.svg" alt="" />;
   if (entry.cover && !broken) {
     return <img className="cover" src={entry.cover} alt="" loading="lazy" onError={() => setBroken(true)} />;
   }
@@ -89,7 +90,7 @@ export function MemorySelect({
 export function useProgressText(): (status: Status) => string {
   const { t } = useI18n();
   return (status) =>
-    status.kind === 'installing' && status.percent !== null
-      ? t('install.progress', { percent: status.percent })
+    status.kind === 'installing'
+      ? t(`install.${status.step}`, { done: status.doneMb, total: status.totalMb })
       : t('install.preparing');
 }

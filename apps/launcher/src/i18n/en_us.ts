@@ -8,7 +8,7 @@ export const en_us = {
   'common.cancel': 'Cancel',
   'common.deleteWorlds': 'Also delete my worlds',
 
-  'search.placeholder': 'Search or paste a Modrinth link',
+  'search.placeholder': 'Search for a modpack or paste a Modrinth link',
   'search.close': 'Close search',
   'search.openFile': 'Open file',
   'search.browse': 'Modpacks',
@@ -21,7 +21,13 @@ export const en_us = {
   'install.actionFor': 'Install {name}',
   'install.done': 'Installed',
   'install.preparing': 'Preparing…',
-  'install.progress': 'Installing, {percent}%',
+  'install.checking': 'Checking files…',
+  'install.downloading': 'Downloading, {done} of {total} MB',
+  'install.finishing': 'Finishing the installation…',
+  'install.gettingHorizon': 'Downloading Horizon…',
+  'install.buildingHorizon': 'Preparing Horizon, it can take a minute…',
+  'install.signingIn': 'Waiting for you to sign in…',
+  'install.opening': 'Opening Minecraft…',
   'install.retry': 'Try again',
   'install.cancel': 'Cancel installation',
 
@@ -86,7 +92,7 @@ export const en_us = {
   'horizon.website': 'Visit playhorizon.dev',
   'horizon.page': 'Horizon website',
   'horizon.accounts': 'Horizon accounts',
-  'horizon.accountsHelp': 'Horizon accounts. They are not the same as Veyra’s.',
+  'horizon.addAccount': 'Add account',
   'horizon.signIn': 'Sign in to Horizon',
   'horizon.signInHelp': 'Horizon has its own sign-in, and only asks once per account. Type this code on the page that has opened:',
 
