@@ -31,3 +31,10 @@ path = ["client/gradlew", "client/gradlew.bat", "client/gradle/wrapper/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "Gradle Inc."
 SPDX-License-Identifier = "Apache-2.0"
+
+# Horizon's logo, to show which game it is.
+[[annotations]]
+path = "apps/launcher/public/horizon.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "Horizon Team and contributors"
+SPDX-License-Identifier = "LGPL-3.0-or-later"

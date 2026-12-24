@@ -49,7 +49,10 @@ impl Error {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Cancelled => "cancelled",
-            Self::Network { .. } => "network",
+            Self::Network { source, .. } => match source.as_ref() {
+                ureq::Error::StatusCode(404) => "notFound",
+                _ => "network",
+            },
             Self::Disk { .. } => "disk",
             Self::Corrupt(_) => "corrupt",
             Self::Unsupported(_) => "unsupported",

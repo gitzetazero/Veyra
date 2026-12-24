@@ -10,7 +10,7 @@ We aim to acknowledge reports within 7 days. This is a goal of a small volunteer
 
 ## Supported versions
 
-Only the latest stable release receives security fixes. Nothing has been released yet.
+Only the latest stable release receives security fixes.
 
 ## Process
 
@@ -21,5 +21,5 @@ Only the latest stable release receives security fixes. Nothing has been release
 
 ## What VEYRA's security covers
 
-- **Covered:** integrity of official downloads (signed manifest + SHA-256 per file, verified before every launch), protection of Microsoft tokens at rest (OS secure storage), isolation of the launcher UI from the system (the UI only calls the launcher's own commands), hardening of the build and release pipeline.
-- **Not covered:** malware running as the same OS user, and users modifying their own client. VEYRA is not anti-cheat. Its "official mode" label only tells the user whether the files match what VEYRA published.
+- **Covered:** integrity of downloads (each one is checked against the hash its author publishes), protection of Microsoft tokens at rest (encrypted, with the key in the system's password store), isolation of the launcher UI from the system (the UI only calls the launcher's own commands), hardening of the build and release pipeline.
+- **Not covered:** malware running as the same OS user, and users modifying their own client. VEYRA is not anti-cheat.

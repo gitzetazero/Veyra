@@ -34,8 +34,12 @@ pub struct Code {
 impl Code {
     /// The page, with the code already typed.
     pub fn url(&self) -> String {
-        format!("https://www.microsoft.com/link?otc={}", self.user_code)
+        page_for(&self.user_code)
     }
+}
+
+pub fn page_for(code: &str) -> String {
+    format!("https://www.microsoft.com/link?otc={code}")
 }
 
 /// Someone who has signed in and owns Minecraft.

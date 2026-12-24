@@ -143,7 +143,7 @@ mod tests {
         let mut sky = Game::new("sky-id", "Sky", Source::Modrinth, 4);
         sky.project = Some("sky".into());
         let official = Game::new(OFFICIAL_ID, "VEYRA", Source::Official, 4);
-        let library = Library::new(vec![sky], official);
+        let library = Library::new(vec![sky], vec![official]);
         let results = arrange(
             &library,
             query,

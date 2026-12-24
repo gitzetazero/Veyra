@@ -4,6 +4,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    process::Child,
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -18,6 +19,7 @@ use crate::{
     accounts::{Account, AccountKind, Accounts},
     error::{Error, Result},
     files::{self, Folders},
+    horizon::{self, Horizon},
     install,
     launch::{self, Player, Session},
     library::{Entry, Game, Library, OFFICIAL_ID, Source, Status},
@@ -45,6 +47,8 @@ pub struct State {
     pub sign_in_code: Option<String>,
     /// Why the last sign-in failed, as an [`Error::code`].
     pub sign_in_problem: Option<&'static str>,
+    /// The same code, when it is Horizon who asks to sign in.
+    pub horizon_code: Option<String>,
 }
 
 /// What is inside a game's folder.
@@ -87,6 +91,8 @@ pub enum Action {
         id: String,
         delete_worlds: bool,
     },
+    /// Opens the page of a game that is not VEYRA's.
+    OpenWebsite,
     /// Puts the official game back to how it was when installed.
     Reset {
         delete_worlds: bool,
@@ -206,12 +212,17 @@ impl Launcher {
         let saved: SavedAccounts = load(&root.join("accounts.json"), |p| {
             Ok(files::read_json(p)?.unwrap_or_default())
         });
+        let mut fixed = vec![official::game(settings.memory_gb)];
+        if horizon::AVAILABLE {
+            fixed.push(horizon::game(settings.memory_gb));
+        }
         let state = State {
-            games: Library::new(games, official::game(settings.memory_gb)),
+            games: Library::new(games, fixed),
             accounts: Accounts::new(saved.list, saved.active.as_deref()),
             settings,
             sign_in_code: None,
             sign_in_problem: None,
+            horizon_code: None,
         };
         Arc::new(Self {
             http: Http::default(),
@@ -302,7 +313,8 @@ impl Launcher {
         Ok(Contents {
             mods: mods::list(&folder.join("mods")),
             worlds: worlds::list(&folder.join("saves")),
-            can_enter_worlds: game.installed && enter().is_ok_and(|v| launch::can_enter_worlds(&v)),
+            can_enter_worlds: game.source == Source::Horizon
+                || game.installed && enter().is_ok_and(|v| launch::can_enter_worlds(&v)),
         })
     }
 
@@ -381,7 +393,11 @@ impl Launcher {
                     .get_mut(&id)
                     .map(|r| (r.pid, std::mem::replace(&mut r.closing, true)));
                 let (pid, again) = running.ok_or(Error::Busy)?;
-                launch::ask_to_close(pid, again);
+                if id == horizon::ID {
+                    horizon::close(pid, again);
+                } else {
+                    launch::ask_to_close(pid, again);
+                }
                 Ok(())
             }
             Action::Remove { id, delete_worlds } => {
@@ -392,6 +408,10 @@ impl Launcher {
                     self.delete_files(&id, folder, delete_worlds)
                 })?;
                 self.change(|data| data.state.games.remove(&id).map(|_| ()))
+            }
+            Action::OpenWebsite => {
+                (self.notify)(Event::Open(horizon::WEBSITE));
+                Ok(())
             }
             Action::Reset { delete_worlds } => self.reset(delete_worlds),
             Action::Duplicate { id } => {
@@ -504,7 +524,7 @@ impl Launcher {
         let game = self.show(|data| {
             let game = data.state.games.idle_mut(id)?;
             let before = game.clone();
-            game.status = Status::Installing { percent: None };
+            game.status = Status::Busy;
             Ok(before)
         })?;
         let result = self
@@ -562,10 +582,11 @@ impl Launcher {
     fn begin(self: &Arc<Self>, id: &str, play: Option<Option<String>>) -> Result {
         let job = Arc::new(Job::default());
         let thorough = self.show(|data| {
-            if play.is_some() && data.state.accounts.active().is_none() {
+            let nobody = data.state.accounts.active().is_none();
+            let game = data.state.games.idle_mut(id)?;
+            if play.is_some() && nobody && game.source != Source::Horizon {
                 return Err(Error::SignIn("there are no accounts".into()));
             }
-            let game = data.state.games.idle_mut(id)?;
             game.status = Status::Installing { percent: None };
             // Something may be broken if it went wrong last time.
             let thorough = game.problem.take().is_some() || !game.installed;
@@ -575,11 +596,11 @@ impl Launcher {
         let launcher = Arc::clone(self);
         let id = id.to_owned();
         thread::spawn(move || {
-            let result = launcher.prepare(&id, thorough, &job);
-            let result = result.and_then(|version| match play {
-                Some(world) => launcher.play(&id, &version, world.as_deref(), &job),
-                None => Ok(()),
-            });
+            let result = if id == horizon::ID {
+                launcher.run_horizon(thorough, play, &job)
+            } else {
+                launcher.run(&id, thorough, play, &job)
+            };
             if let Err(err) = launcher.finish(&id, result) {
                 eprintln!("{id}: {err}");
             }
@@ -587,7 +608,52 @@ impl Launcher {
         Ok(())
     }
 
-    fn prepare(&self, id: &str, thorough: bool, job: &Job) -> Result<Version> {
+    /// Installs a game, and opens it if `play` says so.
+    fn run(&self, id: &str, thorough: bool, play: Option<Option<String>>, job: &Job) -> Result {
+        let own_mod = self.own_mod.as_deref();
+        let version = self.prepare(id, job, |game| {
+            install::prepare(&self.http, &self.folders, own_mod, game, thorough, job)
+        })?;
+        match play {
+            Some(world) => self.play(id, &version, world.as_deref(), job),
+            None => Ok(()),
+        }
+    }
+
+    fn run_horizon(&self, thorough: bool, play: Option<Option<String>>, job: &Job) -> Result {
+        let horizon = Horizon::new(&self.folders)?;
+        self.prepare(horizon::ID, job, |game| {
+            horizon.prepare(&self.http, &self.folders, game, thorough, job)
+        })?;
+        let Some(world) = play else {
+            return Ok(());
+        };
+        let set_code = |code: Option<String>| {
+            self.show(|data| {
+                data.state.horizon_code = code;
+                Ok(())
+            })
+        };
+        let signed_in = horizon.sign_in(job, |code| {
+            // Only fails if the window is gone.
+            let _ = set_code(Some(code.into()));
+            (self.notify)(Event::Open(&microsoft::page_for(code)));
+        });
+        set_code(None)?;
+        signed_in?;
+        job.check()?;
+        let language = self.state().settings.language;
+        let child = horizon.play(language.as_deref(), world.as_deref())?;
+        self.watch(horizon::ID, child)
+    }
+
+    /// Does `install` while showing its progress, and keeps what the game learned.
+    fn prepare<T>(
+        &self,
+        id: &str,
+        job: &Job,
+        install: impl FnOnce(&mut Game) -> Result<T>,
+    ) -> Result<T> {
         let mut game = self.game(id)?;
         let done = AtomicBool::new(false);
         let result = thread::scope(|scope| {
@@ -606,9 +672,7 @@ impl Launcher {
                     thread::sleep(Duration::from_millis(150));
                 }
             });
-            let own_mod = self.own_mod.as_deref();
-            let result =
-                install::prepare(&self.http, &self.folders, own_mod, &mut game, thorough, job);
+            let result = install(&mut game);
             done.store(true, Ordering::Relaxed);
             result
         });
@@ -640,7 +704,12 @@ impl Launcher {
             language: settings.language.as_deref(),
             world,
         };
-        let mut child = launch::start(&self.folders, version, &session)?;
+        let child = launch::start(&self.folders, version, &session)?;
+        self.watch(id, child)
+    }
+
+    /// Shows a game as running until it closes.
+    fn watch(&self, id: &str, mut child: Child) -> Result {
         let pid = child.id();
         self.show(|data| {
             data.jobs.remove(id);
@@ -654,7 +723,7 @@ impl Launcher {
             data.state.games.get_mut(id)?.status = Status::Running;
             Ok(())
         })?;
-        if settings.hide_while_playing {
+        if self.state().settings.hide_while_playing {
             (self.notify)(Event::Hide(true));
         }
         let ended = child.wait();
@@ -666,11 +735,11 @@ impl Launcher {
         if last {
             (self.notify)(Event::Hide(false));
         }
-        let ended = ended.map_err(Error::disk(&folder))?;
+        let ended = ended.map_err(Error::disk(Path::new(id)))?;
         if ended.success() || closing {
             return Ok(());
         }
-        Err(Error::Process("Minecraft".into(), ended.to_string()))
+        Err(Error::Process(id.into(), ended.to_string()))
     }
 
     /// Leaves the game as it should be after `result`.
@@ -833,6 +902,8 @@ mod tests {
             .games()
             .iter()
             .map(|g| g.id.clone())
+            // It is only offered on some systems.
+            .filter(|id| id != horizon::ID)
             .collect()
     }
 

@@ -9,10 +9,10 @@ import { connect } from './backend';
 const root = document.getElementById('root');
 if (root) {
   connect().then(
-    (info) =>
+    () =>
       createRoot(root).render(
         <StrictMode>
-          <App info={info} />
+          <App />
         </StrictMode>,
       ),
     (err: unknown) => {

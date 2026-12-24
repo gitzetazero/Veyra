@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useEffect, useMemo, useRef } from 'react';
-import type { Settings as SettingsData } from '../backend';
+import { getVersion } from '@tauri-apps/api/app';
+import { openFolder, useAnswer, type Problem, type Settings as SettingsData } from '../backend';
 import { useI18n } from '../i18n';
 import { MINECRAFT_LANGUAGES } from '../i18n/languages';
 import { MemorySelect, Option, Switch } from '../ui';
@@ -8,12 +9,12 @@ import { MemorySelect, Option, Switch } from '../ui';
 interface Props {
   settings: SettingsData;
   onChange: (settings: SettingsData) => void;
-  appVersion: string;
-  onNotBuilt: () => void;
+  onFailed: (problem: Problem) => void;
 }
 
-export function Settings({ settings, onChange, appVersion, onNotBuilt }: Props) {
+export function Settings({ settings, onChange, onFailed }: Props) {
   const { t, language } = useI18n();
+  const { data: version } = useAnswer(getVersion);
   const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => title.current?.focus(), []);
@@ -58,17 +59,12 @@ export function Settings({ settings, onChange, appVersion, onNotBuilt }: Props) 
             onChange={(hideWhilePlaying) => onChange({ ...settings, hideWhilePlaying })}
           />
         </Option>
-        <Option title={t('settings.folder')}>
-          <button className="row-action" onClick={onNotBuilt}>
-            {t('settings.change')}
+        <Option title={t('settings.folder')} help={t('settings.folderHelp')}>
+          <button className="row-action" onClick={() => void openFolder().catch(onFailed)}>
+            {t('options.open')}
           </button>
         </Option>
-        <Option title={t('settings.import')} help={t('settings.importHelp')}>
-          <button className="row-action" onClick={onNotBuilt}>
-            {t('settings.importAction')}
-          </button>
-        </Option>
-        <p className="about muted">{t('settings.about', { version: appVersion })}</p>
+        <p className="about muted">{t('settings.about', { version: version ?? '' })}</p>
       </div>
     </div>
   );

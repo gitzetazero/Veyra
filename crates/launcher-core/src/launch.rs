@@ -190,10 +190,15 @@ pub fn start(folders: &Folders, version: &Version, session: &Session<'_>) -> Res
 /// Asks the game to close, as its window's close button does, so that it saves the world first.
 /// `force` does not wait for it: for a game that does not answer.
 pub fn ask_to_close(pid: u32, force: bool) {
+    #[cfg(windows)]
+    if !force && close_windows(pid) {
+        return;
+    }
+    // Without a window there is no world open yet, so nothing is lost.
     let pid = pid.to_string();
     let mut command = if cfg!(windows) {
         let mut command = Command::new("taskkill");
-        command.args(["/PID", &pid]).args(force.then_some("/F"));
+        command.args(["/F", "/PID", &pid]);
         command
     } else {
         let mut command = Command::new("kill");
@@ -203,6 +208,36 @@ pub fn ask_to_close(pid: u32, force: bool) {
     hide_console(&mut command);
     // If it fails the game is still open, and the player can close it.
     let _ = command.stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+/// Presses the close button of every window of a process. `taskkill` sends another message, which leaves Minecraft
+/// before 1.13 without a window but still running. Returns whether there was any window.
+#[cfg(windows)]
+#[expect(unsafe_code, reason = "Windows has no safe way to do it")]
+fn close_windows(pid: u32) -> bool {
+    use std::ptr::null;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowExW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SC_CLOSE,
+        WM_SYSCOMMAND,
+    };
+    let mut found = false;
+    let mut window = std::ptr::null_mut();
+    loop {
+        // SAFETY: null means every top-level window, and `window` is null or came from the previous call. Windows
+        // checks window handles, so one that has just closed only makes these calls fail.
+        unsafe {
+            window = FindWindowExW(std::ptr::null_mut(), window, null(), null());
+            if window.is_null() {
+                return found;
+            }
+            let mut owner = 0;
+            GetWindowThreadProcessId(window, &raw mut owner);
+            if owner == pid && IsWindowVisible(window) != 0 {
+                found = true;
+                PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE as usize, 0);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

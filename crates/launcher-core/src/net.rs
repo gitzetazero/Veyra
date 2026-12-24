@@ -49,6 +49,11 @@ impl Job {
         Ok(())
     }
 
+    /// Everything is downloaded, and what comes next cannot be measured.
+    pub fn downloaded(&self) {
+        self.total.store(0, Ordering::Relaxed);
+    }
+
     /// Below 100, and never goes back. `None` until there is something to download.
     pub fn percent(&self) -> Option<u8> {
         let total = self.total.load(Ordering::Relaxed);
@@ -68,6 +73,7 @@ impl Job {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hash {
     Sha1(String),
+    Sha256(String),
     Sha512(String),
 }
 
@@ -76,6 +82,7 @@ impl Hash {
         let mut file = fs::File::open(path).map_err(Error::disk(path))?;
         let (mut hasher, wanted) = match self {
             Self::Sha1(hex) => (Hasher::sha1(), hex),
+            Self::Sha256(hex) => (Hasher::Sha256(sha2::Digest::new()), hex),
             Self::Sha512(hex) => (Hasher::sha512(), hex),
         };
         let mut buffer = vec![0; 128 << 10];
@@ -91,6 +98,7 @@ impl Hash {
 
 enum Hasher {
     Sha1(sha1::Sha1),
+    Sha256(sha2::Sha256),
     Sha512(Box<sha2::Sha512>),
 }
 
@@ -104,12 +112,14 @@ impl Hasher {
     fn update(&mut self, bytes: &[u8]) {
         match self {
             Self::Sha1(h) => h.update(bytes),
+            Self::Sha256(h) => sha2::Digest::update(h, bytes),
             Self::Sha512(h) => sha2::Digest::update(h.as_mut(), bytes),
         }
     }
     fn hex(self) -> String {
         match self {
             Self::Sha1(h) => hex(&h.finalize()),
+            Self::Sha256(h) => hex(&sha2::Digest::finalize(h)),
             Self::Sha512(h) => hex(&sha2::Digest::finalize(*h)),
         }
     }

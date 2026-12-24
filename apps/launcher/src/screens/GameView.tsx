@@ -1,32 +1,66 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { useEffect, useRef, useState } from 'react';
-import type { Action, Game } from '../backend';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  act,
+  contents as askContents,
+  findMods,
+  modUpdates,
+  openFolder,
+  useAnswer,
+  versions as askVersions,
+  type Action,
+  type Contents,
+  type Game,
+  type Problem,
+} from '../backend';
 import { useI18n } from '../i18n';
-import { PlusIcon } from '../icons';
-import { Cover, MemorySelect, Option, Switch, useSourceName } from '../ui';
+import { CloseIcon, PlusIcon, SearchIcon } from '../icons';
+import { Cover, MemorySelect, Option, Switch, useProgressText, useSourceName } from '../ui';
 import { ConfirmDialog } from './ConfirmDialog';
+import { RowText } from './Library';
 
 type Tab = 'mods' | 'worlds' | 'options';
 
 interface Props {
   game: Game;
-  versions: string[];
-  dispatch: (action: Action) => void;
-  onNotBuilt: () => void;
+  dispatch: (action: Action) => Promise<void>;
+  onFailed: (problem: Problem) => void;
   onNotice: (text: string) => void;
 }
 
-export function GameView({ game, versions, dispatch, onNotBuilt, onNotice }: Props) {
+const LOADER_NAMES: Record<string, string> = {
+  fabric: 'Fabric',
+  quilt: 'Quilt',
+  forge: 'Forge',
+  neoforge: 'NeoForge',
+};
+
+export function GameView({ game, dispatch, onFailed, onNotice }: Props) {
   const { t } = useI18n();
   const sourceName = useSourceName();
-  const [tab, setTab] = useState<Tab>('mods');
   const title = useRef<HTMLHeadingElement>(null);
-  const installed = game.status.kind === 'ready' || game.status.kind === 'running';
-  const picksVersion = game.source === 'official' || game.source === 'mojang';
+  const picksVersion = game.source === 'mojang';
+  const horizon = game.source === 'horizon';
+  // They are always on the list.
+  const fixed = horizon || game.source === 'official';
+  const tabs: Tab[] = game.loader ? ['mods', 'worlds', 'options'] : ['worlds', 'options'];
+  const [chosen, setTab] = useState<Tab>('mods');
+  const tab = tabs.includes(chosen) ? chosen : 'worlds';
 
   useEffect(() => title.current?.focus(), []);
 
-  const about = [sourceName(game.source), !picksVersion && game.version && `Minecraft ${game.version}`];
+  const { data: versions } = useAnswer(picksVersion ? askVersions : null);
+  // Its folder changes while it runs or is being changed.
+  const { id, installed } = game;
+  const settled = game.status.kind === 'ready';
+  const ask = useCallback(() => askContents(id), [id, settled]);
+  const { data: contents, reload } = useAnswer(installed ? ask : null);
+
+  const about = [
+    sourceName(game.source),
+    !picksVersion && game.minecraft && `Minecraft ${game.minecraft}`,
+    game.loader && LOADER_NAMES[game.loader.kind],
+  ];
 
   return (
     <div className="game">
@@ -42,15 +76,27 @@ export function GameView({ game, versions, dispatch, onNotBuilt, onNotice }: Pro
 
       <MainButton game={game} dispatch={dispatch} />
 
-      {picksVersion && (
+      {/* A game that could not be installed has no options yet, where this is otherwise. */}
+      {!installed && game.status.kind === 'new' && !fixed && (
+        <button
+          className="row-action game-remove"
+          onClick={() => void dispatch({ type: 'remove', id, deleteWorlds: false })}
+        >
+          {t('remove.confirm')}
+        </button>
+      )}
+
+      {horizon && !installed && <AboutHorizon dispatch={dispatch} />}
+
+      {picksVersion && game.minecraft && (
         <select
           className="version"
           aria-label={t('game.version')}
-          value={game.version}
-          disabled={game.status.kind !== 'ready'}
-          onChange={(e) => dispatch({ type: 'setVersion', id: game.id, version: e.target.value })}
+          value={game.minecraft}
+          disabled={!versions || (game.status.kind !== 'ready' && game.status.kind !== 'new')}
+          onChange={(e) => void dispatch({ type: 'setVersion', id, version: e.target.value })}
         >
-          {versions.map((v) => (
+          {(versions ?? [game.minecraft]).map((v) => (
             <option key={v} value={v}>
               Minecraft {v}
             </option>
@@ -61,90 +107,133 @@ export function GameView({ game, versions, dispatch, onNotBuilt, onNotice }: Pro
       {installed && (
         <>
           <nav className="tabs" aria-label={game.name}>
-            {(['mods', 'worlds', 'options'] as const).map((id) => (
+            {tabs.map((name) => (
               <button
-                key={id}
+                key={name}
                 className="tab"
-                aria-current={tab === id ? 'page' : undefined}
-                onClick={() => setTab(id)}
+                aria-current={tab === name ? 'page' : undefined}
+                onClick={() => setTab(name)}
               >
-                {t(`tab.${id}`)}
+                {t(`tab.${name}`)}
               </button>
             ))}
           </nav>
-          {tab === 'mods' && <Mods game={game} dispatch={dispatch} onNotBuilt={onNotBuilt} />}
-          {tab === 'worlds' && <Worlds game={game} dispatch={dispatch} />}
-          {tab === 'options' && <Options game={game} dispatch={dispatch} onNotBuilt={onNotBuilt} onNotice={onNotice} />}
+          {tab === 'mods' && contents && (
+            <Mods game={game} contents={contents} reload={reload} dispatch={dispatch} onNotice={onNotice} />
+          )}
+          {tab === 'worlds' && contents && <Worlds game={game} contents={contents} dispatch={dispatch} />}
+          {tab === 'options' && <Options game={game} dispatch={dispatch} onFailed={onFailed} onNotice={onNotice} />}
         </>
       )}
     </div>
   );
 }
 
-function MainButton({ game: { id, status }, dispatch }: Pick<Props, 'game' | 'dispatch'>) {
+function AboutHorizon({ dispatch }: Pick<Props, 'dispatch'>) {
   const { t } = useI18n();
-  if (status.kind === 'ready' || status.kind === 'running') {
-    const playing = status.kind === 'running';
-    return (
-      <button className="play play-wide" onClick={() => dispatch({ type: playing ? 'stop' : 'play', id })}>
-        {playing ? t('game.stop') : t('game.play')}
-      </button>
-    );
-  }
-  const failed = status.kind === 'failed';
-  const values = { percent: status.percent };
   return (
-    <div className="download">
-      <p className={failed ? 'bad' : undefined}>
-        {failed ? t('install.failed', values) : t('install.progress', values)}
-      </p>
-      <progress value={status.percent} max={100} aria-label={t('install.progress', values)} />
-      <div className="download-actions">
-        {failed && (
-          <button className="play" onClick={() => dispatch({ type: 'retry', id })}>
-            {t('install.retry')}
-          </button>
-        )}
-        <button className="row-action" onClick={() => dispatch({ type: 'remove', id, deleteWorlds: false })}>
-          {t('install.cancel')}
-        </button>
-      </div>
+    <div className="about">
+      <p>{t('horizon.about')}</p>
+      <p>{t('horizon.needs')}</p>
+      <p className="muted">{t('horizon.by')}</p>
+      <button className="row-action" onClick={() => void dispatch({ type: 'openWebsite' })}>
+        {t('horizon.website')}
+      </button>
     </div>
   );
 }
 
-function Mods({ game, dispatch, onNotBuilt }: Pick<Props, 'game' | 'dispatch' | 'onNotBuilt'>) {
+function MainButton({ game: { id, status, problem }, dispatch }: Pick<Props, 'game' | 'dispatch'>) {
   const { t } = useI18n();
-  const updates = game.mods.filter((m) => m.update).length;
+  const progressText = useProgressText();
+  if (status.kind === 'installing' || status.kind === 'busy') {
+    const percent = status.kind === 'installing' ? status.percent : null;
+    return (
+      <div className="download">
+        <p>{progressText(status)}</p>
+        <progress value={percent ?? 0} max={100} aria-label={progressText(status)} />
+        {status.kind === 'installing' && (
+          <div className="download-actions">
+            <button className="row-action" onClick={() => void dispatch({ type: 'cancel', id })}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  const [label, action] = (
+    {
+      new: [problem ? t('install.retry') : t('install.action'), { type: 'prepare', id }],
+      ready: [t('game.play'), { type: 'play', id }],
+      running: [t('game.stop'), { type: 'stop', id }],
+    } satisfies Record<typeof status.kind, [string, Action]>
+  )[status.kind];
+  return (
+    <>
+      <button className="play play-wide" onClick={() => void dispatch(action)}>
+        {label}
+      </button>
+      {problem && status.kind !== 'running' && <p className="game-problem bad">{t(`error.${problem}`)}</p>}
+    </>
+  );
+}
+
+interface ModsProps extends Pick<Props, 'game' | 'dispatch' | 'onNotice'> {
+  contents: Contents;
+  reload: () => void;
+}
+
+function Mods({ game, contents, reload, dispatch, onNotice }: ModsProps) {
+  const { t } = useI18n();
+  const [adding, setAdding] = useState(false);
+  const { id, status } = game;
+  const idle = status.kind === 'ready';
+  // VEYRA's own mods are updated with the launcher.
+  const changeable = game.source !== 'official';
+  const ask = useCallback(() => modUpdates(id), [id, contents]);
+  const { data: updates } = useAnswer(changeable && idle ? ask : null);
+  const count = Object.keys(updates ?? {}).length;
+
+  if (adding) return <AddMod game={game} dispatch={dispatch} onClose={() => setAdding(false)} />;
   return (
     <>
       <div className="scroll">
-        {game.mods.length === 0 ? (
-          <p className="empty">{game.source === 'official' ? t('mods.included') : t('mods.empty')}</p>
+        {contents.mods.length === 0 ? (
+          <p className="empty">{t('mods.empty')}</p>
         ) : (
           <ul>
-            {game.mods.map((m) => (
-              <li key={m.id} className="mod">
-                <span className="mod-name">{m.name}</span>
-                <span className="muted">{m.update ? t('mods.update', { version: m.update }) : m.version}</span>
-                <Switch
-                  label={m.name}
-                  checked={m.enabled}
-                  onChange={() => dispatch({ type: 'toggleMod', id: game.id, modId: m.id })}
-                />
-              </li>
-            ))}
+            {contents.mods.map((m) => {
+              const update = updates?.[m.file];
+              return (
+                <li key={m.file} className="mod">
+                  <span className="mod-name">{m.name}</span>
+                  <span className="mod-version muted">
+                    {update ? t('mods.update', { version: update }) : m.version}
+                  </span>
+                  <Switch
+                    label={m.name}
+                    checked={m.enabled}
+                    disabled={!idle}
+                    onChange={() => void dispatch({ type: 'toggleMod', id, file: m.file }).then(reload)}
+                  />
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
-      {game.source !== 'official' && (
+      {changeable && (
         <div className="mod-actions">
-          {updates > 0 && (
-            <button className="text-button" onClick={() => dispatch({ type: 'updateMods', id: game.id })}>
-              {updates === 1 ? t('mods.updateOne') : t('mods.updateMany', { count: updates })}
+          {count > 0 && (
+            <button
+              className="text-button"
+              onClick={() => void dispatch({ type: 'updateMods', id }).then(() => onNotice(t('mods.updated')))}
+            >
+              {count === 1 ? t('mods.updateOne') : t('mods.updateMany', { count })}
             </button>
           )}
-          <button className="text-button mod-add" onClick={onNotBuilt}>
+          <button className="text-button mod-add" disabled={!idle} onClick={() => setAdding(true)}>
             <PlusIcon />
             {t('mods.add')}
           </button>
@@ -154,70 +243,145 @@ function Mods({ game, dispatch, onNotBuilt }: Pick<Props, 'game' | 'dispatch' | 
   );
 }
 
-function Worlds({ game, dispatch }: Pick<Props, 'game' | 'dispatch'>) {
+function AddMod({ game: { id, status }, onClose }: Pick<Props, 'game' | 'dispatch'> & { onClose: () => void }) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState('');
+  const [added, setAdded] = useState<Record<string, 'adding' | 'added' | Problem>>({});
+  const ask = useCallback(() => findMods(id, query), [id, query]);
+  const { data: found, problem } = useAnswer(ask, query ? 250 : 0);
+
+  const add = async (project: string) => {
+    const mark = (state: 'adding' | 'added' | Problem) => setAdded((all) => ({ ...all, [project]: state }));
+    mark('adding');
+    await act({ type: 'addMod', id, project }).then(() => mark('added'), mark);
+  };
+
+  return (
+    <>
+      <div className="search mod-search">
+        <SearchIcon />
+        <input
+          autoFocus
+          value={query}
+          placeholder={t('mods.search')}
+          aria-label={t('mods.search')}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onClose();
+          }}
+        />
+        <button className="search-close" aria-label={t('mods.back')} onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+      <div className="scroll">
+        {!found && <p className="empty">{problem ? t(`error.${problem}`) : t('search.loading')}</p>}
+        {found?.length === 0 && <p className="empty">{t('search.empty')}</p>}
+        <ul className="rows">
+          {found?.map((entry) => {
+            const state = added[entry.id];
+            const failed = state && state !== 'adding' && state !== 'added' ? state : null;
+            return (
+              <li key={entry.id} className="row">
+                <div className="row-main">
+                  <Cover entry={entry} />
+                  <RowText name={entry.name} bad={failed !== null}>
+                    {failed ? t(`error.${failed}`) : entry.author}
+                  </RowText>
+                </div>
+                {state === 'adding' || state === 'added' ? (
+                  <span className="row-state muted">{t(`mods.${state}`)}</span>
+                ) : (
+                  <button
+                    className="row-action"
+                    aria-label={`${t('mods.addAction')}: ${entry.name}`}
+                    disabled={status.kind !== 'ready'}
+                    onClick={() => void add(entry.id)}
+                  >
+                    {t('mods.addAction')}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+function Worlds({ game, contents, dispatch }: Pick<Props, 'game' | 'dispatch'> & { contents: Contents }) {
   const { t, language } = useI18n();
-  const date = new Intl.DateTimeFormat(language.replace('_', '-'), { dateStyle: 'medium', timeZone: 'UTC' });
-  if (game.worlds.length === 0) return <p className="empty">{t('worlds.empty')}</p>;
+  const date = new Intl.DateTimeFormat(language.replace('_', '-'), { dateStyle: 'medium' });
+  if (contents.worlds.length === 0) return <p className="empty">{t('worlds.empty')}</p>;
   return (
     <div className="scroll">
-      {game.worlds.map((w) => (
+      {contents.worlds.map((w) => (
         <Option
-          key={w.name}
+          key={w.folder}
           title={w.name}
           help={t('worlds.lastPlayed', { date: date.format(new Date(w.lastPlayed)) })}
         >
-          <button
-            className="row-action"
-            aria-label={`${t('worlds.enter')}: ${w.name}`}
-            disabled={game.status.kind !== 'ready'}
-            onClick={() => dispatch({ type: 'play', id: game.id })}
-          >
-            {t('worlds.enter')}
-          </button>
+          {contents.canEnterWorlds && (
+            <button
+              className="row-action"
+              aria-label={`${t('worlds.enter')}: ${w.name}`}
+              disabled={game.status.kind !== 'ready'}
+              onClick={() => void dispatch({ type: 'play', id: game.id, world: w.folder })}
+            >
+              {t('worlds.enter')}
+            </button>
+          )}
         </Option>
       ))}
     </div>
   );
 }
 
-function Options({ game, dispatch, onNotBuilt, onNotice }: Omit<Props, 'versions'>) {
+function Options({ game, dispatch, onFailed, onNotice }: Props) {
   const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
   const [deleteWorlds, setDeleteWorlds] = useState(false);
   const official = game.source === 'official';
+  const horizon = game.source === 'horizon';
   const { id, name } = game;
-  const running = game.status.kind === 'running';
+  const idle = game.status.kind === 'ready';
+
+  // Errors have their own notice.
+  const run = (action: Action, done: string) => act(action).then(() => onNotice(done), onFailed);
 
   return (
     <div className="scroll">
-      <Option title={t('options.memory')}>
-        <MemorySelect
-          label={t('options.memory')}
-          value={game.memoryGb}
-          onChange={(memoryGb) => dispatch({ type: 'setMemory', id, memoryGb })}
-        />
-      </Option>
-      <Option title={t('options.notify')} help={t('options.notifyHelp')}>
-        <Switch
-          label={t('options.notify')}
-          checked={game.notifyUpdates}
-          onChange={(notify) => dispatch({ type: 'setNotifyUpdates', id, notify })}
-        />
-      </Option>
+      {/* Memory is a setting of Java, which Horizon does not use. */}
+      {!horizon && (
+        <Option title={t('options.memory')}>
+          <MemorySelect
+            label={t('options.memory')}
+            value={game.memoryGb}
+            onChange={(memoryGb) => void dispatch({ type: 'setMemory', id, memoryGb })}
+          />
+        </Option>
+      )}
       <Option title={t('options.folder')}>
-        <button className="row-action" onClick={onNotBuilt}>
+        <button className="row-action" onClick={() => void openFolder(id).catch(onFailed)}>
           {t('options.open')}
         </button>
       </Option>
-      {!official && (
+      {horizon && (
+        <Option title={t('horizon.page')}>
+          <button className="row-action" onClick={() => void dispatch({ type: 'openWebsite' })}>
+            {t('options.open')}
+          </button>
+        </Option>
+      )}
+      {!official && !horizon && (
         <Option title={t('options.duplicate')}>
           <button
             className="row-action"
-            disabled={running}
-            onClick={() => {
-              dispatch({ type: 'duplicate', id });
-              onNotice(t('options.duplicated', { name }));
-            }}
+            disabled={!idle}
+            onClick={() => void run({ type: 'duplicate', id }, t('options.duplicated', { name }))}
           >
             {t('options.duplicateAction')}
           </button>
@@ -227,7 +391,7 @@ function Options({ game, dispatch, onNotBuilt, onNotice }: Omit<Props, 'versions
         title={official ? t('reset.option') : t('remove.option')}
         help={official ? t('reset.help') : t('remove.help')}
       >
-        <button className="row-action bad" disabled={running} onClick={() => setConfirming(true)}>
+        <button className="row-action bad" disabled={!idle} onClick={() => setConfirming(true)}>
           {official ? t('reset.confirm') : t('remove.confirm')}
         </button>
       </Option>
@@ -240,8 +404,9 @@ function Options({ game, dispatch, onNotBuilt, onNotice }: Omit<Props, 'versions
         onClose={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          dispatch(official ? { type: 'reset', deleteWorlds } : { type: 'remove', id, deleteWorlds });
-          onNotice(official ? t('reset.done') : t('remove.done', { name }));
+          void (official
+            ? run({ type: 'reset', deleteWorlds }, t('reset.done'))
+            : run({ type: 'remove', id, deleteWorlds }, t('remove.done', { name })));
         }}
       >
         <p>{official ? t('reset.body') : t('remove.body')}</p>

@@ -1,33 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useRef, useState, type FormEvent } from 'react';
-import { act, type Account, type Accounts, type Action, type ActionError } from './backend';
+import { act, type Account, type Accounts, type Action, type Problem } from './backend';
 import { useI18n } from './i18n';
 import { CheckIcon, ChevronIcon, PlusIcon, RemoveIcon, UserIcon } from './icons';
+
+export const ACCOUNTS_MENU = 'accounts';
 
 /** The face of the account's skin. */
 const Face = ({ account }: { account: Account }) => (
   <img className="face" src={account.face ?? '/default-face.svg'} alt="" />
 );
 
+interface Props {
+  accounts: Accounts;
+  /** The code to type on Microsoft's page, while signing in. */
+  code: string | null;
+  /** Why the last sign-in failed. */
+  problem: Problem | null;
+}
+
 /** The account in use and, above it, a menu to change, add and remove accounts. */
-export function AccountSwitcher({ accounts }: { accounts: Accounts }) {
+export function AccountSwitcher({ accounts, code, problem }: Props) {
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
-  const [error, setError] = useState<ActionError | null>(null);
+  const [refused, setRefused] = useState<Problem | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const active = accounts.list.find((a) => a.id === accounts.active);
+  const error = refused ?? problem;
 
   const run = async (action: Action) => {
     try {
       await act(action);
-      setError(null);
+      setRefused(null);
       setAdding(false);
       setName('');
       // What was clicked may be gone; keep the keyboard inside the menu.
       menu.current?.focus();
     } catch (reason) {
-      setError(reason as ActionError);
+      setRefused(reason as Problem);
     }
   };
   const addOffline = (event: FormEvent) => {
@@ -59,14 +70,14 @@ export function AccountSwitcher({ accounts }: { accounts: Accounts }) {
 
   return (
     <>
-      <button className="text-button" popoverTarget="accounts">
+      <button className="text-button" popoverTarget={ACCOUNTS_MENU}>
         {active ? <Face account={active} /> : <UserIcon />}
         <span className="account-name">{active?.name ?? t('account.signIn')}</span>
         <ChevronIcon />
       </button>
       <div
         ref={menu}
-        id="accounts"
+        id={ACCOUNTS_MENU}
         tabIndex={-1}
         popover="auto"
         className="accounts"
@@ -74,14 +85,29 @@ export function AccountSwitcher({ accounts }: { accounts: Accounts }) {
         aria-label={t('account.title')}
         onToggle={() => {
           setAdding(false);
-          setError(null);
+          setRefused(null);
         }}
       >
         {accounts.list.length > 0 && <ul className="account-list">{accounts.list.map(row)}</ul>}
-        <button className="account-add" onClick={() => void run({ type: 'addPremium' })}>
-          <PlusIcon />
-          {t('account.addPremium')}
-        </button>
+        {code ? (
+          <div className="sign-in" role="status">
+            <p className="muted">{t('account.code')}</p>
+            <strong className="sign-in-code">{code}</strong>
+            <div className="sign-in-actions">
+              <button className="row-action" onClick={() => void navigator.clipboard.writeText(code)}>
+                {t('account.copy')}
+              </button>
+              <button className="row-action" onClick={() => void run({ type: 'cancelPremium' })}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button className="account-add" onClick={() => void run({ type: 'addPremium' })}>
+            <PlusIcon />
+            {t('account.addPremium')}
+          </button>
+        )}
         {adding ? (
           <form className="account-form" onSubmit={addOffline}>
             <input
@@ -95,7 +121,7 @@ export function AccountSwitcher({ accounts }: { accounts: Accounts }) {
               spellCheck={false}
               onChange={(e) => {
                 setName(e.target.value);
-                setError(null);
+                setRefused(null);
               }}
             />
             <button className="play">{t('account.add')}</button>

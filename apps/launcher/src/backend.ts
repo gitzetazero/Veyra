@@ -1,32 +1,64 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The only door to Rust, which holds the games and settings. These types mirror `launcher-core` and `launcher.rs`.
+// The only door to Rust, which holds the games and settings. These types mirror `launcher-core`.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
-export type Source = 'official' | 'mojang' | 'modrinth' | 'curseforge';
-export type SourceFilter = 'all' | 'modrinth' | 'curseforge';
+export type Source = 'official' | 'mojang' | 'modrinth' | 'horizon';
 
+/** Something found that can be installed. */
 export interface Entry {
   id: string;
   name: string;
   source: Source;
-  version: string;
+  author: string;
   cover: string | null;
 }
 
 export type Status =
+  | { kind: 'new' }
   | { kind: 'ready' }
+  /** Its files are being changed. It takes a moment. */
+  | { kind: 'busy' }
   | { kind: 'running' }
-  | { kind: 'installing'; percent: number }
-  | { kind: 'failed'; percent: number };
+  /** `percent` is null until it is known how much there is to download. */
+  | { kind: 'installing'; percent: number | null };
 
-export interface Game extends Entry {
-  mods: { id: string; name: string; version: string; enabled: boolean; update: string | null }[];
-  worlds: { name: string; lastPlayed: string }[];
+/** Which message explains a failure. */
+export type Problem =
+  | 'network'
+  | 'notFound'
+  | 'disk'
+  | 'corrupt'
+  | 'unsupported'
+  | 'process'
+  | 'signIn'
+  | 'notOwned'
+  | 'xbox'
+  | 'vault'
+  | 'needsPremium'
+  | 'invalidName'
+  | 'nameTaken'
+  | 'failed';
+
+export interface Game {
+  id: string;
+  name: string;
+  source: Source;
+  cover: string | null;
+  /** Minecraft version. Empty until known. */
+  minecraft: string;
+  loader: { kind: string; version: string } | null;
   memoryGb: number;
-  notifyUpdates: boolean;
+  installed: boolean;
   status: Status;
+  problem: Problem | null;
+}
+
+export interface Contents {
+  mods: { file: string; name: string; version: string; enabled: boolean }[];
+  worlds: { folder: string; name: string; lastPlayed: number }[];
+  canEnterWorlds: boolean;
 }
 
 export interface Settings {
@@ -53,6 +85,11 @@ export interface State {
   games: Game[];
   accounts: Accounts;
   settings: Settings;
+  /** The code to type on Microsoft's page, while someone is signing in. */
+  signInCode: string | null;
+  signInProblem: Problem | null;
+  /** The same code, when it is Horizon who asks to sign in. */
+  horizonCode: string | null;
 }
 
 export interface Results {
@@ -62,38 +99,32 @@ export interface Results {
 }
 
 export type Action =
-  | { type: 'install'; pack: string }
-  | { type: 'retry' | 'play' | 'stop' | 'duplicate' | 'updateMods'; id: string }
+  /** An empty `project` is Minecraft on its own. */
+  | { type: 'install'; project: string }
+  | { type: 'prepare' | 'cancel' | 'stop' | 'duplicate' | 'updateMods'; id: string }
+  | { type: 'play'; id: string; world?: string }
   | { type: 'remove'; id: string; deleteWorlds: boolean }
+  | { type: 'openWebsite' }
   | { type: 'reset'; deleteWorlds: boolean }
   | { type: 'setVersion'; id: string; version: string }
   | { type: 'setMemory'; id: string; memoryGb: number }
-  | { type: 'setNotifyUpdates'; id: string; notify: boolean }
-  | { type: 'toggleMod'; id: string; modId: string }
-  | { type: 'addPremium' }
+  | { type: 'toggleMod'; id: string; file: string }
+  | { type: 'addMod'; id: string; project: string }
+  | { type: 'addPremium' | 'cancelPremium' }
   | { type: 'addOffline'; name: string }
   | { type: 'selectAccount' | 'removeAccount'; id: string };
-
-/** Why Rust refused an action. */
-export type ActionError = 'needsPremium' | 'invalidName' | 'nameTaken' | 'failed';
-
-export interface AppInfo {
-  versions: string[];
-  appVersion: string;
-}
 
 let current: State | undefined;
 const watchers = new Set<() => void>();
 
 /** Loads the first state and follows every later one. Call it once, before drawing. */
-export async function connect(): Promise<AppInfo> {
+export async function connect(): Promise<void> {
   await listen<State>('state', ({ payload }) => {
     current = payload;
     watchers.forEach((notify) => notify());
   });
-  const { state, ...info } = await invoke<AppInfo & { state: State }>('start');
+  const state = await invoke<State>('start');
   current ??= state;
-  return info;
 }
 
 function watch(notify: () => void) {
@@ -107,7 +138,56 @@ export function useLauncherState(): State {
   return state;
 }
 
-/** Rejects with an `ActionError`. */
+// All of these reject with a `Problem`.
 export const act = (action: Action) => invoke<void>('act', { action });
 export const saveSettings = (settings: Settings) => invoke<void>('save_settings', { settings });
-export const find = (query: string, source: SourceFilter) => invoke<Results>('find', { query, source });
+export const find = (query: string) => invoke<Results>('find', { query });
+export const versions = () => invoke<string[]>('versions');
+export const contents = (id: string) => invoke<Contents>('contents', { id });
+/** Newer versions by file name. */
+export const modUpdates = (id: string) => invoke<Record<string, string>>('mod_updates', { id });
+export const findMods = (id: string, query: string) => invoke<Entry[]>('find_mods', { id, query });
+/** Lets the player choose a modpack file. False if they changed their mind. */
+export const openFile = () => invoke<boolean>('open_file');
+/** Opens the folder of a game, or the one with everything. */
+export const openFolder = (id?: string) => invoke<void>('open_folder', { id });
+
+export interface Answer<T> {
+  data: T | null;
+  problem: Problem | null;
+  reload: () => void;
+}
+
+/** Asks Rust something, and again when `ask` changes, `wait` milliseconds later. `ask` must be memoised. */
+export function useAnswer<T>(ask: (() => Promise<T>) | null, wait = 0): Answer<T> {
+  const [data, setData] = useState<T | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!ask) {
+      setData(null);
+      setProblem(null);
+      return;
+    }
+    let latest = true;
+    const timer = setTimeout(() => {
+      ask().then(
+        (answer) => {
+          if (!latest) return;
+          setData(answer);
+          setProblem(null);
+        },
+        (reason: Problem) => {
+          if (!latest) return;
+          setData(null);
+          setProblem(reason);
+        },
+      );
+    }, wait);
+    return () => {
+      latest = false;
+      clearTimeout(timer);
+    };
+  }, [ask, wait, round]);
+  return { data, problem, reload: useCallback(() => setRound((n) => n + 1), []) };
+}

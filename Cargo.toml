@@ -12,9 +12,16 @@ rust-version = "1.99"
 repository = "https://github.com/gitzetazero/Veyra"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
+
+# Small rather than fast: the launcher spends its time waiting for the network and the disk.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

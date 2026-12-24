@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! VEYRA launcher core: everything the launcher does, apart from drawing it.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 pub mod accounts;
 pub mod error;
 pub mod files;
+pub mod horizon;
 pub mod install;
 pub mod launch;
 pub mod launcher;

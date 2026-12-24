@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::{Error, Result},
+    horizon,
     loader::Loader,
 };
 
@@ -19,6 +20,8 @@ pub enum Source {
     /// Minecraft on its own.
     Mojang,
     Modrinth,
+    /// Another game, with its own launcher underneath. See [`crate::horizon`].
+    Horizon,
 }
 
 /// Something found that can be installed.
@@ -44,6 +47,8 @@ pub enum Status {
     Installing {
         percent: Option<u8>,
     },
+    /// Its files are being changed. It takes a moment and cannot be cancelled.
+    Busy,
     Running,
 }
 
@@ -120,15 +125,14 @@ pub struct Library {
 }
 
 impl Library {
-    /// The saved games, with the official one first.
-    pub fn new(saved: Vec<Game>, official: Game) -> Self {
-        let mut games = vec![official];
+    /// The saved games, after the ones that are always there: the official one and the ones VEYRA offers.
+    pub fn new(saved: Vec<Game>, fixed: Vec<Game>) -> Self {
+        let mut games = fixed;
         for mut game in saved {
             game.status = game.idle();
-            if game.id == OFFICIAL_ID {
-                games.splice(0..1, [game]);
-            } else {
-                games.push(game);
+            match games.iter_mut().find(|g| g.id == game.id) {
+                Some(known) => *known = game,
+                None => games.push(game),
             }
         }
         Self { games }
@@ -201,13 +205,20 @@ impl Library {
             return Err(Error::Refused("the official game cannot be removed".into()));
         }
         let index = self.position(id)?;
+        // It stays on offer.
+        if let Some(game) = self.games.get_mut(index)
+            && game.source == Source::Horizon
+        {
+            let fresh = horizon::game(game.memory_gb);
+            return Ok(std::mem::replace(game, fresh));
+        }
         Ok(self.games.remove(index))
     }
 
     /// A copy with its own id and name, to be put right below the original with [`Self::add_below`].
     pub fn copy_of(&mut self, id: &str) -> Result<Game> {
         let mut copy = self.idle_mut(id)?.clone();
-        if copy.source == Source::Official || !copy.installed {
+        if matches!(copy.source, Source::Official | Source::Horizon) || !copy.installed {
             return Err(Error::Refused(format!("{id:?} cannot be duplicated")));
         }
         let names = (2_u32..).map(|n| format!("{} ({n})", copy.name));
@@ -237,7 +248,7 @@ mod tests {
 
     fn library() -> Library {
         let official = game(OFFICIAL_ID, Source::Official);
-        Library::new(vec![game("a", Source::Modrinth)], official)
+        Library::new(vec![game("a", Source::Modrinth)], vec![official])
     }
 
     fn names(library: &Library) -> Vec<&str> {
@@ -249,11 +260,26 @@ mod tests {
         let mut saved = game(OFFICIAL_ID, Source::Official);
         saved.memory_gb = 9;
         let fresh = Game::new(OFFICIAL_ID, "VEYRA", Source::Official, 4);
-        let mut lib = Library::new(vec![game("a", Source::Modrinth), saved], fresh);
+        let mut lib = Library::new(vec![game("a", Source::Modrinth), saved], vec![fresh]);
         assert_eq!(names(&lib), [OFFICIAL_ID, "a"]);
         assert_eq!(lib.games().first().map(|g| g.memory_gb), Some(9));
         assert!(lib.remove(OFFICIAL_ID).is_err());
         assert!(lib.copy_of(OFFICIAL_ID).is_err());
+    }
+
+    #[test]
+    fn horizon_is_always_on_offer_below_the_official_game() -> Result {
+        let fixed = || vec![game(OFFICIAL_ID, Source::Official), horizon::game(4)];
+        let mut saved = horizon::game(4);
+        saved.installed = true;
+        let mut lib = Library::new(vec![game("a", Source::Modrinth), saved], fixed());
+        assert_eq!(names(&lib), [OFFICIAL_ID, "Horizon", "a"]);
+        assert_eq!(lib.get(horizon::ID)?.status, Status::Ready);
+        assert!(lib.copy_of(horizon::ID).is_err());
+        assert!(lib.remove(horizon::ID)?.installed);
+        assert_eq!(names(&lib), [OFFICIAL_ID, "Horizon", "a"]);
+        assert_eq!(lib.get(horizon::ID)?.status, Status::New);
+        Ok(())
     }
 
     #[test]
@@ -263,7 +289,7 @@ mod tests {
         running.problem = Some("crash");
         let json = serde_json::to_string(&[running]).map_err(Error::format("test"))?;
         let saved = serde_json::from_str(&json).map_err(Error::format("test"))?;
-        let lib = Library::new(saved, game(OFFICIAL_ID, Source::Official));
+        let lib = Library::new(saved, vec![game(OFFICIAL_ID, Source::Official)]);
         assert_eq!(lib.get("a")?, &game("a", Source::Modrinth));
         Ok(())
     }
@@ -271,7 +297,11 @@ mod tests {
     #[test]
     fn a_busy_game_is_not_removed_or_duplicated() -> Result {
         let mut lib = library();
-        for status in [Status::Running, Status::Installing { percent: None }] {
+        for status in [
+            Status::Running,
+            Status::Busy,
+            Status::Installing { percent: None },
+        ] {
             lib.get_mut("a")?.status = status;
             assert!(matches!(lib.remove("a"), Err(Error::Busy)));
             assert!(matches!(lib.copy_of("a"), Err(Error::Busy)));
