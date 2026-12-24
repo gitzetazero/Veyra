@@ -49,6 +49,8 @@ pub struct State {
     pub sign_in_problem: Option<&'static str>,
     /// The same code, when it is Horizon who asks to sign in.
     pub horizon_code: Option<String>,
+    /// The accounts signed in to Horizon, which are not VEYRA's. Missing until [`Action::LookAtHorizon`].
+    pub horizon_accounts: Option<Accounts>,
     /// A newer launcher than this one, if there is one.
     pub update: Option<Update>,
 }
@@ -142,6 +144,25 @@ pub enum Action {
     RemoveAccount {
         id: String,
     },
+    /// Finds out who has signed in to Horizon.
+    LookAtHorizon,
+    /// Starts signing in to Horizon with one more account.
+    AddHorizonAccount,
+    SelectHorizonAccount {
+        id: String,
+    },
+    RemoveHorizonAccount {
+        id: String,
+    },
+}
+
+/// What to do with a game once it is installed.
+enum Then {
+    Nothing,
+    /// Open it, and directly one of its worlds if there is a folder.
+    Play(Option<String>),
+    /// Sign in to Horizon with one more account.
+    SignIn,
 }
 
 /// What the desktop app has to do.
@@ -176,6 +197,8 @@ pub struct Launcher {
     data: Mutex<Data>,
     /// Held while sign-ins are read and written, so that two games do not renew the same one.
     signing: Mutex<()>,
+    /// Held while Horizon is asked something: all its answers go to the same file. Lock it before `data`.
+    horizon: Mutex<()>,
 }
 
 struct Data {
@@ -244,6 +267,7 @@ impl Launcher {
             sign_in_code: None,
             sign_in_problem: None,
             horizon_code: None,
+            horizon_accounts: None,
             update: None,
         };
         Arc::new(Self {
@@ -260,6 +284,7 @@ impl Launcher {
                 signing_in: None,
             }),
             signing: Mutex::new(()),
+            horizon: Mutex::new(()),
         })
     }
 
@@ -401,13 +426,13 @@ impl Launcher {
                     game
                 })
             }
-            Action::Prepare { id } => self.begin(&id, None),
+            Action::Prepare { id } => self.begin(&id, Then::Nothing),
             Action::Cancel { id } => {
                 let job = self.data().jobs.get(&id).cloned();
                 job.ok_or(Error::Busy)?.cancel();
                 Ok(())
             }
-            Action::Play { id, world } => self.begin(&id, Some(world)),
+            Action::Play { id, world } => self.begin(&id, Then::Play(world)),
             Action::Stop { id } => {
                 let running = self
                     .data()
@@ -429,7 +454,12 @@ impl Launcher {
                 self.busy(&id, |_, folder| {
                     self.delete_files(&id, folder, delete_worlds)
                 })?;
-                self.change(|data| data.state.games.remove(&id).map(|_| ()))
+                self.change(|data| {
+                    if id == horizon::ID {
+                        data.state.horizon_accounts = None;
+                    }
+                    data.state.games.remove(&id).map(|_| ())
+                })
             }
             Action::OpenWebsite => {
                 (self.notify)(Event::Open(horizon::WEBSITE));
@@ -504,7 +534,58 @@ impl Launcher {
                     None => Ok(()),
                 }
             }
+            Action::LookAtHorizon => {
+                let _asking = lock(&self.horizon);
+                let game = self.game(horizon::ID)?;
+                // Its page asks again when it is.
+                if game.status != Status::Ready {
+                    return Ok(());
+                }
+                self.show_horizon_accounts(&Horizon::new(&self.folders)?, &Job::default())
+            }
+            Action::AddHorizonAccount => {
+                if !self.game(horizon::ID)?.installed {
+                    return Err(Error::Refused("Horizon is not installed".into()));
+                }
+                self.begin(horizon::ID, Then::SignIn)
+            }
+            Action::SelectHorizonAccount { id } => {
+                self.change_horizon_accounts(|horizon, job| horizon.select(&id, job))
+            }
+            Action::RemoveHorizonAccount { id } => {
+                self.change_horizon_accounts(|horizon, job| horizon.sign_out(&id, job))
+            }
         }
+    }
+
+    fn change_horizon_accounts(&self, change: impl FnOnce(&Horizon, &Job) -> Result) -> Result {
+        self.busy(horizon::ID, |game, _| {
+            if !game.installed {
+                return Err(Error::Refused("Horizon is not installed".into()));
+            }
+            let _asking = lock(&self.horizon);
+            let (horizon, job) = (Horizon::new(&self.folders)?, Job::default());
+            change(&horizon, &job)?;
+            self.show_horizon_accounts(&horizon, &job)
+        })
+    }
+
+    /// Call it with `horizon` locked.
+    fn show_horizon_accounts(&self, horizon: &Horizon, job: &Job) -> Result {
+        let accounts = horizon.accounts(job)?;
+        self.show(|data| {
+            data.state.horizon_accounts = Some(accounts);
+            Ok(())
+        })
+    }
+
+    /// Installs VEYRA if it is not there yet, unless the player has said no. Call it once, when the app opens.
+    pub fn preinstall(self: &Arc<Self>) -> Result {
+        let official = self.game(OFFICIAL_ID)?;
+        if official.installed || official.declined {
+            return Ok(());
+        }
+        self.begin(OFFICIAL_ID, Then::Nothing)
     }
 
     /// Installs a modpack from a file (`.mrpack`).
@@ -539,7 +620,7 @@ impl Launcher {
             games.add(game)?;
             Ok(id)
         })?;
-        self.begin(&id, None)
+        self.begin(&id, Then::Nothing)
     }
 
     /// Does something with a game's files while nothing else can happen to it.
@@ -594,7 +675,8 @@ impl Launcher {
             deleted
         })?;
         self.change(|data| {
-            let fresh = official::game(data.state.settings.memory_gb);
+            let mut fresh = official::game(data.state.settings.memory_gb);
+            fresh.declined = true;
             *data.state.games.get_mut(OFFICIAL_ID)? = fresh;
             Ok(())
         })
@@ -602,14 +684,14 @@ impl Launcher {
 
     // ---------- Installing and playing ----------
 
-    /// Installs what is missing in the background, and then opens the game if `play` says so.
-    fn begin(self: &Arc<Self>, id: &str, play: Option<Option<String>>) -> Result {
+    /// Installs what is missing in the background, and then does what `then` says.
+    fn begin(self: &Arc<Self>, id: &str, then: Then) -> Result {
         let job = Arc::new(Job::default());
         let thorough = self.show(|data| {
             data.not_updating()?;
             let nobody = data.state.accounts.active().is_none();
             let game = data.state.games.idle_mut(id)?;
-            if play.is_some() && nobody && game.source != Source::Horizon {
+            if matches!(then, Then::Play(_)) && nobody && game.source != Source::Horizon {
                 return Err(Error::SignIn("there are no accounts".into()));
             }
             game.status = Status::Installing { percent: None };
@@ -622,9 +704,9 @@ impl Launcher {
         let id = id.to_owned();
         thread::spawn(move || {
             let result = if id == horizon::ID {
-                launcher.run_horizon(thorough, play, &job)
+                launcher.run_horizon(thorough, then, &job)
             } else {
-                launcher.run(&id, thorough, play, &job)
+                launcher.run(&id, thorough, then, &job)
             };
             if let Err(err) = launcher.finish(&id, result) {
                 eprintln!("{id}: {err}");
@@ -633,26 +715,41 @@ impl Launcher {
         Ok(())
     }
 
-    /// Installs a game, and opens it if `play` says so.
-    fn run(&self, id: &str, thorough: bool, play: Option<Option<String>>, job: &Job) -> Result {
+    /// Installs a game, and opens it if `then` says so.
+    fn run(&self, id: &str, thorough: bool, then: Then, job: &Job) -> Result {
         let own_mod = self.own_mod.as_deref();
         let version = self.prepare(id, job, |game| {
             install::prepare(&self.http, &self.folders, own_mod, game, thorough, job)
         })?;
-        match play {
-            Some(world) => self.play(id, &version, world.as_deref(), job),
-            None => Ok(()),
+        match then {
+            Then::Play(world) => self.play(id, &version, world.as_deref(), job),
+            Then::Nothing | Then::SignIn => Ok(()),
         }
     }
 
-    fn run_horizon(&self, thorough: bool, play: Option<Option<String>>, job: &Job) -> Result {
+    fn run_horizon(&self, thorough: bool, then: Then, job: &Job) -> Result {
+        let asking = lock(&self.horizon);
         let horizon = Horizon::new(&self.folders)?;
         self.prepare(horizon::ID, job, |game| {
             horizon.prepare(&self.http, &self.folders, game, thorough, job)
         })?;
-        let Some(world) = play else {
-            return Ok(());
+        let world = match then {
+            Then::Nothing => return Ok(()),
+            Then::SignIn => return self.sign_in_to_horizon(&horizon, job),
+            Then::Play(world) => world,
         };
+        if !horizon.has_owner(job)? {
+            self.sign_in_to_horizon(&horizon, job)?;
+        }
+        job.check()?;
+        let language = self.state().settings.language;
+        let child = horizon.play(language.as_deref(), world.as_deref())?;
+        drop(asking);
+        self.watch(horizon::ID, child)
+    }
+
+    /// Call it with `horizon` locked.
+    fn sign_in_to_horizon(&self, horizon: &Horizon, job: &Job) -> Result {
         let set_code = |code: Option<String>| {
             self.show(|data| {
                 data.state.horizon_code = code;
@@ -666,10 +763,7 @@ impl Launcher {
         });
         set_code(None)?;
         signed_in?;
-        job.check()?;
-        let language = self.state().settings.language;
-        let child = horizon.play(language.as_deref(), world.as_deref())?;
-        self.watch(horizon::ID, child)
+        self.show_horizon_accounts(horizon, job)
     }
 
     /// Does `install` while showing its progress, and keeps what the game learned.
@@ -778,6 +872,9 @@ impl Launcher {
             {
                 eprintln!("{id}: {err}");
                 game.problem = Some(err.code());
+            }
+            if matches!(result, Err(Error::Cancelled)) && !game.installed {
+                game.declined = true;
             }
             Ok(game.clone())
         })?;
@@ -1062,7 +1159,9 @@ mod tests {
         launcher.act(Action::Reset {
             delete_worlds: false,
         })?;
-        assert_eq!(launcher.game(OFFICIAL_ID)?, official::game(4));
+        let mut fresh = official::game(4);
+        fresh.declined = true;
+        assert_eq!(launcher.game(OFFICIAL_ID)?, fresh);
         assert!(!temp.0.join("games/veyra/options.txt").exists());
         assert_eq!(launcher.contents(OFFICIAL_ID)?.worlds.len(), 1);
         launcher.act(Action::Reset {
@@ -1111,6 +1210,55 @@ mod tests {
             launcher.player().map(|_| ()).map_err(|e| e.code()),
             Err("signIn")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn veyra_is_installed_by_itself_until_the_player_says_no() -> Result {
+        let temp = TempFolder::new("launcher-preinstall");
+        let first = launcher(&temp.0);
+        // While updating nothing starts, so trying to install is seen without downloading anything.
+        let tries = |launcher: &Arc<Launcher>| -> Result<bool> {
+            launcher.offer_update(Some("9.0.0".into()))?;
+            launcher.begin_update()?;
+            let tried = launcher.preinstall().map_err(|e| e.code());
+            launcher.end_update()?;
+            Ok(tried == Err("updating"))
+        };
+        assert!(tries(&first)?);
+        // Without internet it is tried again the next time.
+        first.finish(OFFICIAL_ID, Err(Error::Busy))?;
+        assert!(tries(&launcher(&temp.0))?);
+        first.finish(OFFICIAL_ID, Err(Error::Cancelled))?;
+        assert_eq!(ids(&first), [OFFICIAL_ID]);
+        let later = launcher(&temp.0);
+        assert!(!tries(&later)?);
+        // Nor is it when it is already there.
+        later.change(|data| {
+            let game = data.state.games.get_mut(OFFICIAL_ID)?;
+            (game.installed, game.declined) = (true, false);
+            Ok(())
+        })?;
+        assert!(!tries(&launcher(&temp.0))?);
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn horizon_accounts_need_horizon() -> Result {
+        let temp = TempFolder::new("launcher-horizon-accounts");
+        let launcher = launcher(&temp.0);
+        launcher.act(Action::LookAtHorizon)?;
+        assert!(launcher.state().horizon_accounts.is_none());
+        let id = || "a1".to_owned();
+        for action in [
+            Action::AddHorizonAccount,
+            Action::SelectHorizonAccount { id: id() },
+            Action::RemoveHorizonAccount { id: id() },
+        ] {
+            assert!(launcher.act(action).is_err());
+        }
+        assert_eq!(launcher.game(horizon::ID)?.status, Status::New);
         Ok(())
     }
 

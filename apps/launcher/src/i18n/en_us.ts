@@ -2,7 +2,7 @@
 // English (en_us): the source of every launcher string. Other languages may leave keys out; they fall back to this.
 
 export const en_us = {
-  'nav.games': 'Your games',
+  'nav.games': 'Your instances',
   'window.minimize': 'Minimize',
   'window.close': 'Close',
   'common.cancel': 'Cancel',
@@ -44,7 +44,7 @@ export const en_us = {
   'mods.addAction': 'Add',
   'mods.adding': 'Adding…',
   'mods.added': 'Added',
-  'mods.search': 'Search mods for this game',
+  'mods.search': 'Search mods for this instance',
   'mods.back': 'Back to the mods',
   'mods.updated': 'Mods updated.',
 
@@ -53,17 +53,17 @@ export const en_us = {
   'worlds.enter': 'Enter',
 
   'options.memory': 'Memory',
-  'options.folder': 'Game folder',
+  'options.folder': 'Instance folder',
   'options.open': 'Open',
-  'options.duplicate': 'Duplicate game',
+  'options.duplicate': 'Duplicate instance',
   'options.duplicateAction': 'Duplicate',
   'options.duplicated': 'Added a copy of {name}.',
 
-  'remove.option': 'Remove game',
+  'remove.option': 'Remove instance',
   'remove.help': 'You choose what happens to your worlds',
   'remove.title': 'Remove {name}?',
   'remove.body':
-    'This deletes the game and its mods. Your worlds are moved to the kept-worlds folder, inside Veyra’s, unless you tick the box.',
+    'This deletes the instance and its mods. Your worlds are moved to the kept-worlds folder, inside Veyra’s, unless you tick the box.',
   'remove.confirm': 'Remove',
   'remove.done': '{name} was removed.',
 
@@ -83,16 +83,18 @@ export const en_us = {
   'horizon.by': 'Made by the Horizon Team, open source (LGPL-3.0). It is not part of Veyra or Mojang.',
   'horizon.website': 'Visit playhorizon.dev',
   'horizon.page': 'Horizon website',
+  'horizon.accounts': 'Horizon accounts',
+  'horizon.accountsHelp': 'Horizon accounts. They are not the same as Veyra’s.',
   'horizon.signIn': 'Sign in to Horizon',
-  'horizon.signInHelp': 'Horizon has its own sign-in, and only asks once. Type this code on the page that has opened:',
+  'horizon.signInHelp': 'Horizon has its own sign-in, and only asks once per account. Type this code on the page that has opened:',
 
   'settings.title': 'Settings',
   'settings.language': 'Language',
   'settings.languageHelp': 'Also used inside the game',
-  'settings.memory': 'Memory for new games',
+  'settings.memory': 'Memory for new instances',
   'settings.hide': 'Hide Veyra while playing',
   'settings.folder': 'Veyra folder',
-  'settings.folderHelp': 'Your games and the worlds you kept',
+  'settings.folderHelp': 'Your instances and the worlds you kept',
   'settings.about': 'Open source, GPL-3.0',
 
   'update.available': 'Veyra {version} is available',
@@ -130,7 +132,7 @@ export const en_us = {
   'error.needsPremium': 'Sign in with a Premium account first.',
   'error.invalidName': 'Use 3 to 16 letters, digits or underscores.',
   'error.nameTaken': 'You already have an account with that name.',
-  'error.gamesBusy': 'Close your games, or wait for them to finish installing, and then update.',
+  'error.gamesBusy': 'Close Minecraft, or wait for your instances to finish installing, and then update.',
   'error.updating': 'Veyra is updating. Wait a moment.',
 } as const;
 

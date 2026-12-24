@@ -166,7 +166,7 @@ function GameRow({ game, featured, dispatch, onOpen }: GameRowProps) {
       ready: [t('game.play'), { type: 'play', id }, true],
       running: [t('game.stop'), { type: 'stop', id }, false],
       busy: null,
-      installing: [t('common.cancel'), { type: 'cancel', id }, true],
+      installing: [t('common.cancel'), { type: 'cancel', id }, !featured],
     } satisfies Record<Game['status']['kind'], [string, Action, boolean] | null>
   )[status.kind];
 

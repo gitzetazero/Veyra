@@ -61,6 +61,15 @@ function Launcher() {
   const game = view.screen === 'game' ? games.find((g) => g.id === view.id) : undefined;
   const screen = view.screen === 'game' && !game ? 'library' : view.screen;
 
+  // Horizon has its own accounts. Whose face it is, only VEYRA may know.
+  const horizon = game?.source === 'horizon' ? game : undefined;
+  const horizonAccounts = horizon && state.horizonAccounts;
+  const unknown = horizon?.status.kind === 'ready' && !state.horizonAccounts;
+  useEffect(() => {
+    if (unknown) void dispatch({ type: 'lookAtHorizon' });
+  }, [unknown, dispatch]);
+  const face = (id: string) => accounts.list.find((a) => a.id === id)?.face ?? null;
+
   return (
     <div className="app">
       {/* Frameless window: this strip moves it. */}
@@ -126,6 +135,16 @@ function Launcher() {
             installUpdate().catch(failed);
           }}
         />
+      )}
+
+      {horizonAccounts && (
+        <footer className="footer">
+          <AccountSwitcher
+            horizon
+            accounts={{ ...horizonAccounts, list: horizonAccounts.list.map((a) => ({ ...a, face: face(a.id) })) }}
+            disabled={horizon.status.kind !== 'ready'}
+          />
+        </footer>
       )}
 
       {screen === 'library' && (

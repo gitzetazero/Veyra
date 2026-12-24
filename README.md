@@ -2,7 +2,7 @@
 
 <p align="center">
   <br>
-  One small window with all your games. Open source, no ads, no telemetry.
+  One small window with all your Minecraft instances. Open source, no ads, no telemetry.
   <br><br>
   <a href="https://github.com/gitzetazero/Veyra/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/download-dark.png"><img src=".github/assets/download-light.png" width="236" alt="Download for Windows"></picture></a>
   <br>
@@ -11,14 +11,14 @@
 
 ## What you can play
 
-- **VEYRA**, the official version: Minecraft 26.3 with Fabric and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). One click to install.
+- **VEYRA**, the official version: Minecraft 26.4.1 with Fabric and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). It is installed by itself the first time you open Veyra.
 - **Minecraft** on its own, from 1.7.10 to the newest version.
 - **Modpacks from Modrinth**: search, paste a link or open a `.mrpack` file. Fabric, Quilt, Forge and NeoForge.
 - **[Horizon](https://playhorizon.dev)**, Minecraft rewritten in Rust by the Horizon Team. It is not installed unless you want it.
 
 <p align="center">
-  <img src=".github/assets/mods.png" width="49%" alt="The page of a game: a large Play button and its mods, each with a switch.">
-  <img src=".github/assets/options.png" width="49%" alt="The options of a game: Minecraft version, memory, folder, duplicate and remove.">
+  <img src=".github/assets/mods.png" width="49%" alt="The page of an instance: a large Play button and its mods, each with a switch.">
+  <img src=".github/assets/options.png" width="49%" alt="The options of an instance: Minecraft version, memory, folder, duplicate and remove.">
 </p>
 
 ## What it takes care of

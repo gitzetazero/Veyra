@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(windows)]
 use crate::launch::close_windows;
 use crate::{
+    accounts::{Account, AccountError, AccountKind, Accounts},
     error::{Error, Result},
     files::{self, Folders},
     library::{Game, Source},
@@ -93,8 +94,32 @@ struct LockedMinecraft {
 }
 
 #[derive(Deserialize)]
-struct Accounts {
+struct SignedIn {
+    accounts: Vec<Player>,
+    /// Whether one of them owns Minecraft.
     owner: bool,
+}
+
+#[derive(Deserialize)]
+struct Player {
+    uuid: String,
+    name: String,
+    selected: bool,
+}
+
+impl From<SignedIn> for Accounts {
+    fn from(signed_in: SignedIn) -> Self {
+        let players = signed_in.accounts;
+        // Without a selected one, Horizon plays with the first, as [`Accounts`] does.
+        let active = players.iter().find(|p| p.selected).map(|p| p.uuid.clone());
+        let list = players.into_iter().map(|p| Account {
+            id: p.uuid,
+            name: p.name,
+            kind: AccountKind::Premium,
+            face: None,
+        });
+        Self::new(list.collect(), active.as_deref())
+    }
 }
 
 /// What is installed, saved next to it.
@@ -217,12 +242,37 @@ impl Horizon {
         Ok(())
     }
 
-    /// Asks the player to sign in to Horizon if nobody has. Only Horizon may use its sign-ins, and it only opens for
-    /// accounts that own Minecraft. `show` gets the code to type on Microsoft's page.
+    /// Whether someone has signed in with an account that owns Minecraft. Horizon only opens then.
+    pub fn has_owner(&self, job: &Job) -> Result<bool> {
+        self.signed_in(job).map(|s| s.owner)
+    }
+
+    pub fn accounts(&self, job: &Job) -> Result<Accounts> {
+        self.signed_in(job).map(Accounts::from)
+    }
+
+    fn signed_in(&self, job: &Job) -> Result<SignedIn> {
+        self.ask(&["--json", "account", "list"], job)
+    }
+
+    /// Plays with another of the accounts that have signed in.
+    pub fn select(&self, id: &str, job: &Job) -> Result {
+        self.run(
+            &["account", "select", known(&self.accounts(job)?, id)?],
+            job,
+        )
+    }
+
+    pub fn sign_out(&self, id: &str, job: &Job) -> Result {
+        self.run(
+            &["account", "sign-out", known(&self.accounts(job)?, id)?],
+            job,
+        )
+    }
+
+    /// Asks the player to sign in to Horizon, and plays with that account from then on. Only Horizon may use its
+    /// sign-ins. `show` gets the code to type on Microsoft's page.
     pub fn sign_in(&self, job: &Job, mut show: impl FnMut(&str)) -> Result {
-        if self.has_owner(job)? {
-            return Ok(());
-        }
         let mut shown = false;
         self.finish(self.start(&["account", "sign-in"])?, job, || {
             if !shown && let Some(code) = code_in(&self.printed()) {
@@ -239,11 +289,6 @@ impl Horizon {
         } else {
             Err(Error::NotOwned)
         }
-    }
-
-    fn has_owner(&self, job: &Job) -> Result<bool> {
-        self.ask(&["--json", "account", "list"], job)
-            .map(|a: Accounts| a.owner)
     }
 
     /// Opens the game. The process ends when the game does.
@@ -390,6 +435,15 @@ fn children(pid: u32) -> Vec<u32> {
     found
 }
 
+/// `id`, only if it is one of the accounts, so that nothing else reaches Horizon.
+fn known<'a>(accounts: &Accounts, id: &'a str) -> Result<&'a str> {
+    if accounts.list().iter().any(|a| a.id == id) {
+        Ok(id)
+    } else {
+        Err(AccountError::Unknown.into())
+    }
+}
+
 /// The code to sign in, in what Horizon prints: `…in a browser and enter the code ABCD1234`.
 fn code_in(printed: &str) -> Option<String> {
     let (_, after) = printed.split_once("enter the code ")?;
@@ -461,5 +515,44 @@ mod tests {
         ] {
             assert_eq!(code_in(unfinished), None);
         }
+    }
+}
+
+#[cfg(test)]
+mod account_tests {
+    use super::*;
+
+    fn read(json: &str) -> Result<Accounts> {
+        let signed_in: SignedIn = serde_json::from_str(json).map_err(Error::format("test"))?;
+        Ok(signed_in.into())
+    }
+
+    #[test]
+    fn reads_the_accounts_horizon_lists() -> Result {
+        // What `horizon-launcher --json account list` prints.
+        let accounts = read(
+            r#"{"accounts":[
+                {"name":"Alex","uuid":"a1","selected":false,"authentication":{"state":"ready"}},
+                {"name":"Sam","uuid":"b2","selected":true,"authentication":{"state":"ready"}}
+            ],"sign_in_configured":true,"owner":true}"#,
+        )?;
+        let names: Vec<_> = accounts.list().iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["Alex", "Sam"]);
+        assert_eq!(accounts.active().map(|a| a.id.as_str()), Some("b2"));
+        assert_eq!(known(&accounts, "a1")?, "a1");
+        assert!(known(&accounts, "--help").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn without_a_selected_account_the_first_one_plays() -> Result {
+        let accounts =
+            read(r#"{"accounts":[{"name":"Alex","uuid":"a1","selected":false}],"owner":true}"#)?;
+        assert_eq!(accounts.active().map(|a| a.id.as_str()), Some("a1"));
+        assert_eq!(
+            read(r#"{"accounts":[],"owner":false}"#)?,
+            Accounts::default()
+        );
+        Ok(())
     }
 }

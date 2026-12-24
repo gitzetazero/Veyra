@@ -92,6 +92,8 @@ export interface State {
   signInProblem: Problem | null;
   /** The same code, when it is Horizon who asks to sign in. */
   horizonCode: string | null;
+  /** The accounts signed in to Horizon, which are not VEYRA's. Null until `lookAtHorizon`. */
+  horizonAccounts: Accounts | null;
   /** A newer launcher than this one. `percent` is null until the download starts. */
   update: { version: string; installing: boolean; percent: number | null } | null;
 }
@@ -116,7 +118,9 @@ export type Action =
   | { type: 'addMod'; id: string; project: string }
   | { type: 'addPremium' | 'cancelPremium' }
   | { type: 'addOffline'; name: string }
-  | { type: 'selectAccount' | 'removeAccount'; id: string };
+  | { type: 'selectAccount' | 'removeAccount'; id: string }
+  | { type: 'lookAtHorizon' | 'addHorizonAccount' }
+  | { type: 'selectHorizonAccount' | 'removeHorizonAccount'; id: string };
 
 let current: State | undefined;
 const watchers = new Set<() => void>();
