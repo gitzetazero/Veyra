@@ -1,23 +1,33 @@
-# Veyra
+<img src=".github/assets/banner.png" alt="Veyra, the small launcher for Minecraft: Java Edition. Its window shows VEYRA, Horizon and two Minecraft versions, with a Play button.">
 
-A minimal, compact, open-source launcher for Minecraft: Java Edition.
+<p align="center">
+  <br>
+  One small window with all your games. Open source, no ads, no telemetry.
+  <br><br>
+  <a href="https://github.com/gitzetazero/Veyra/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/download-dark.png"><img src=".github/assets/download-light.png" width="236" alt="Download for Windows"></picture></a>
+  <br>
+  <sub>Windows 10 or 11, 64-bit. In English and Spanish.</sub>
+</p>
 
-[**Download for Windows**](https://github.com/gitzetazero/Veyra/releases/latest)
+## What you can play
 
-## What it does
-
-- **VEYRA**, the official version: Minecraft 26.3 with Fabric, the VEYRA mod and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). Always first, one click to install.
+- **VEYRA**, the official version: Minecraft 26.3 with Fabric and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). One click to install.
 - **Minecraft** on its own, from 1.7.10 to the newest version.
 - **Modpacks from Modrinth**: search, paste a link or open a `.mrpack` file. Fabric, Quilt, Forge and NeoForge.
 - **[Horizon](https://playhorizon.dev)**, Minecraft rewritten in Rust by the Horizon Team. It is not installed unless you want it.
+
+<p align="center">
+  <img src=".github/assets/mods.png" width="49%" alt="The page of a game: a large Play button and its mods, each with a switch.">
+  <img src=".github/assets/options.png" width="49%" alt="The options of a game: Minecraft version, memory, folder, duplicate and remove.">
+</p>
+
+## What it takes care of
+
 - **Mods**: turn them on and off, add them and update them.
 - **Accounts**: switch between Premium and No Premium ones. Adding a No Premium account needs a Premium one first.
-- **Updates**: it tells you when there is a new version and installs it when you say so.
-- **Its own folder**: it never touches `.minecraft`. Everything is in `%LOCALAPPDATA%\dev.veyra.launcher`.
-
-No telemetry, no ads, no paid features. When it opens, it asks GitHub whether there is a new version.
-
-Veyra is not affiliated with or endorsed by Mojang Studios, Microsoft, Modrinth or the Horizon Team. "Minecraft" is a trademark of Mojang Synergies AB.
+- **Updates**: it asks GitHub for a new version when it opens, and installs it when you say so.
+- **Your files**: it never touches `.minecraft`. Everything is in `%LOCALAPPDATA%\dev.veyra.launcher`.
+- **Your safety**: every download is checked against the hash its author publishes, new versions of Veyra must be signed with its key, and sign-ins are encrypted. Your Microsoft password is only typed on Microsoft's page.
 
 ## How it is made
 
@@ -28,11 +38,6 @@ Everything is done in Rust; the window is [Tauri](https://tauri.app) with a smal
 | `crates/launcher-core/` | What the launcher does: downloads, Java, loaders, mods, accounts, starting games | GPL-3.0-only |
 | `apps/launcher/` | The desktop app: Tauri in `src-tauri/`, UI in `src/` | GPL-3.0-only |
 | `client/` | The VEYRA mod (Java). It does nothing visible yet | GPL-3.0-only; `client/api` Apache-2.0 |
-
-- Every file is checked against the hash its author publishes.
-- New versions of the launcher are only installed if they are signed with VEYRA's key.
-- Sign-ins are encrypted with a key kept in the system's password store.
-- Your Microsoft password is only typed on Microsoft's page.
 
 ## Building
 
@@ -59,3 +64,5 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, as [S
 ## Licence
 
 [GPL-3.0-only](LICENSE), except for what the table above says. Documentation is CC-BY-4.0. [REUSE.toml](REUSE.toml) has the details. The VEYRA name and logo are not licensed: forks are welcome, with their own.
+
+Veyra is not affiliated with or endorsed by Mojang Studios, Microsoft, Modrinth or the Horizon Team. "Minecraft" is a trademark of Mojang Synergies AB.
