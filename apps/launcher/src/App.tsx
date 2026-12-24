@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ACCOUNTS_MENU, AccountSwitcher } from './AccountSwitcher';
-import { act, saveSettings, useLauncherState, type Action, type Problem } from './backend';
+import { act, installUpdate, saveSettings, useLauncherState, type Action, type Problem } from './backend';
 import { I18nProvider, useI18n } from './i18n';
 import { BackIcon, SettingsIcon, VeyraMark } from './icons';
 import { ConfirmDialog } from './screens/ConfirmDialog';
 import { GameView } from './screens/GameView';
 import { Library, NO_SEARCH } from './screens/Library';
 import { Settings } from './screens/Settings';
+import { UpdateNotice } from './UpdateNotice';
 import { WindowControls } from './WindowControls';
 
 type View = { screen: 'library' } | { screen: 'settings' } | { screen: 'game'; id: string };
@@ -96,6 +97,7 @@ function Launcher() {
             settings={settings}
             onChange={(changed) => void saveSettings(changed).catch(failed)}
             onFailed={failed}
+            onNotice={setNotice}
           />
         )}
       </main>
@@ -115,6 +117,16 @@ function Launcher() {
       </ConfirmDialog>
 
       <div role="status">{notice && <p className="note">{notice}</p>}</div>
+
+      {state.update && screen !== 'game' && (
+        <UpdateNotice
+          update={state.update}
+          onInstall={() => {
+            setNotice(null);
+            installUpdate().catch(failed);
+          }}
+        />
+      )}
 
       {screen === 'library' && (
         <footer className="footer">

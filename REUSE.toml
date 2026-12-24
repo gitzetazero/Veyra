@@ -8,7 +8,7 @@ SPDX-FileCopyrightText = "VEYRA contributors"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 [[annotations]]
-path = ["client/api/**", "crates/manifest/**"]
+path = "client/api/**"
 precedence = "override"
 SPDX-FileCopyrightText = "VEYRA contributors"
 SPDX-License-Identifier = "Apache-2.0"

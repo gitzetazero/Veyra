@@ -93,7 +93,16 @@ export const en_us = {
   'settings.hide': 'Hide Veyra while playing',
   'settings.folder': 'Veyra folder',
   'settings.folderHelp': 'Your games and the worlds you kept',
-  'settings.about': 'Veyra {version}. Open source, GPL-3.0.',
+  'settings.about': 'Open source, GPL-3.0',
+
+  'update.available': 'Veyra {version} is available',
+  'update.install': 'Update',
+  'update.preparing': 'Updating Veyra…',
+  'update.progress': 'Updating Veyra, {percent}%',
+  'update.option': 'Veyra {version}',
+  'update.check': 'Check for updates',
+  'update.checking': 'Checking…',
+  'update.none': 'You have the latest version.',
 
   'account.title': 'Accounts',
   'account.signIn': 'Sign in',
@@ -121,6 +130,8 @@ export const en_us = {
   'error.needsPremium': 'Sign in with a Premium account first.',
   'error.invalidName': 'Use 3 to 16 letters, digits or underscores.',
   'error.nameTaken': 'You already have an account with that name.',
+  'error.gamesBusy': 'Close your games, or wait for them to finish installing, and then update.',
+  'error.updating': 'Veyra is updating. Wait a moment.',
 } as const;
 
 export type MessageKey = keyof typeof en_us;

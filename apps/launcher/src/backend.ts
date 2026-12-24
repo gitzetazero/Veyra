@@ -39,6 +39,8 @@ export type Problem =
   | 'needsPremium'
   | 'invalidName'
   | 'nameTaken'
+  | 'gamesBusy'
+  | 'updating'
   | 'failed';
 
 export interface Game {
@@ -90,6 +92,8 @@ export interface State {
   signInProblem: Problem | null;
   /** The same code, when it is Horizon who asks to sign in. */
   horizonCode: string | null;
+  /** A newer launcher than this one. `percent` is null until the download starts. */
+  update: { version: string; installing: boolean; percent: number | null } | null;
 }
 
 export interface Results {
@@ -151,6 +155,11 @@ export const findMods = (id: string, query: string) => invoke<Entry[]>('find_mod
 export const openFile = () => invoke<boolean>('open_file');
 /** Opens the folder of a game, or the one with everything. */
 export const openFolder = (id?: string) => invoke<void>('open_folder', { id });
+
+/** Looks for a newer launcher. If there is one, it is also in the state. */
+export const checkUpdate = () => invoke<boolean>('check_update');
+/** Closes this launcher and opens the new one. */
+export const installUpdate = () => invoke<void>('install_update');
 
 export interface Answer<T> {
   data: T | null;

@@ -167,6 +167,11 @@ impl Library {
         }
     }
 
+    /// Whether no game is running or having its files changed.
+    pub fn all_idle(&self) -> bool {
+        self.games.iter().all(|g| g.status.is_idle())
+    }
+
     /// An id for a new game that no other uses, made from its name so that its folder can be recognised.
     pub fn free_id(&self, name: &str) -> String {
         let letters = name.chars().map(|c| match c {

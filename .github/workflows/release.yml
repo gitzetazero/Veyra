@@ -48,8 +48,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: apps/launcher
       # The VEYRA mod only exists here, so it is not in the normal configuration.
-      - run: pnpm tauri build --bundles nsis --config '{"bundle":{"resources":["veyra.jar"]}}'
+      # Neither is the signature that installed launchers ask for, which needs the private key.
+      - run: pnpm tauri build --bundles nsis --config '{"bundle":{"resources":["veyra.jar"],"createUpdaterArtifacts":true}}'
         working-directory: apps/launcher
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # Launchers signed with one key and looking for another could never be updated again.
+      - name: Check that the signature is from the key in the launcher
+        run: |
+          id() { base64 -d | sed -n 2p | base64 -d | od -An -tx1 -j2 -N8; }
+          public=$(node -p "require('./apps/launcher/src-tauri/tauri.conf.json').plugins.updater.pubkey" | id)
+          test -n "$public"
+          test "$public" = "$(id < target/release/bundle/nsis/*-setup.exe.sig)"
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,4 +69,9 @@ jobs:
           cp target/release/bundle/nsis/*-setup.exe "out/Veyra-${GITHUB_REF_NAME#v}-setup.exe"
           cd out
           sha256sum *.exe > SHA256SUMS
+          # Installed launchers read this file from the latest release that is published.
+          version="${GITHUB_REF_NAME#v}" \
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Veyra-${GITHUB_REF_NAME#v}-setup.exe" \
+          signature="$(cat ../target/release/bundle/nsis/*-setup.exe.sig)" \
+            node -p 'const { version, url, signature } = process.env; JSON.stringify({ version, platforms: { "windows-x86_64": { url, signature } } })' > latest.json
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Veyra ${GITHUB_REF_NAME#v}" --generate-notes *

@@ -37,6 +37,11 @@ pub enum Error {
     /// The game is running or being installed.
     #[error("the game is busy")]
     Busy,
+    /// A game is running or being installed, so the launcher cannot be updated.
+    #[error("a game is busy")]
+    GamesBusy,
+    #[error("the launcher is being updated")]
+    Updating,
     /// Something the UI should not have asked for.
     #[error("{0}")]
     Refused(String),
@@ -61,6 +66,8 @@ impl Error {
             Self::NotOwned => "notOwned",
             Self::Xbox(_) => "xbox",
             Self::Vault(_) => "vault",
+            Self::GamesBusy => "gamesBusy",
+            Self::Updating => "updating",
             Self::Account(AccountError::NeedsPremium) => "needsPremium",
             Self::Account(AccountError::InvalidName) => "invalidName",
             Self::Account(AccountError::NameTaken) => "nameTaken",
