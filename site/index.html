@@ -18,7 +18,7 @@
     <link rel="icon" href="assets/icon.svg" />
     <link rel="preload" href="assets/figtree.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/page.css" />
-    <script src="assets/download.js" defer></script>
+    <script src="assets/mods.js" defer></script>
   </head>
   <body>
     <header class="top">
@@ -30,9 +30,9 @@
         </div>
         <div class="opening">
           <div class="offer">
-            <h1>The small Minecraft launcher</h1>
+            <h1><span><span>The small</span></span> <span><span>Minecraft</span></span> <span><span>launcher</span></span></h1>
             <p>One window with all your instances. Open it, press Play, and that is it.</p>
-            <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest">Download for Windows</a>
+            <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-setup.exe">Download for Windows</a>
             <p class="needs">Free. Windows 10 or 11, 64-bit.</p>
           </div>
           <img class="window" src="assets/library-en.png" width="440" height="600" alt="The Veyra window: VEYRA with a Play button, Horizon and two versions of Minecraft." />
@@ -68,7 +68,40 @@
       </section>
 
       <section class="wrap pair">
-        <img class="window" src="assets/mods-en.png" width="440" height="600" loading="lazy" alt="The page of VEYRA: a large Play button and its mods, each with a switch." />
+        <div class="window mods" role="group" aria-label="The mods of VEYRA, to try the switches">
+          <div class="mods-head">
+            <img src="assets/icon.svg" alt="" />
+            <div>
+              <strong>VEYRA</strong>
+              <span>Official version, Minecraft 26.4.1, Fabric</span>
+            </div>
+          </div>
+          <label>
+            EntityCulling <span>1.12.3</span>
+            <input type="checkbox" role="switch" checked />
+          </label>
+          <label>
+            FerriteCore <span>9.0.0</span>
+            <input type="checkbox" role="switch" checked />
+          </label>
+          <label>
+            ImmediatelyFast <span>1.18.1</span>
+            <input type="checkbox" role="switch" checked />
+          </label>
+          <label>
+            Iris <span>1.12.5</span>
+            <input type="checkbox" role="switch" checked id="iris" />
+          </label>
+          <label>
+            Lithium <span>0.27.1</span>
+            <input type="checkbox" role="switch" checked />
+          </label>
+          <label>
+            Sodium <span>0.9.4</span>
+            <input type="checkbox" role="switch" checked id="sodium" />
+          </label>
+          <p class="mods-note" role="status" data-off="Iris went off too: it needs Sodium." data-on="Sodium came on too: Iris needs it.">Try it: turn Sodium off.</p>
+        </div>
         <div>
           <h2>Mods with a switch</h2>
           <p>Turn each mod on or off, add more and update them from the same page.</p>
@@ -77,7 +110,7 @@
       </section>
 
       <section class="wrap without">
-        <h2>No ads.<br>No telemetry.<br>No shop.</h2>
+        <h2><span>No ads.</span> <span>No telemetry.</span> <span>No shop.</span></h2>
         <p>Veyra only connects to what it needs: Mojang and Microsoft for the game and your account, Modrinth and the mod loaders for mods, and GitHub for Horizon and new versions.</p>
       </section>
 
@@ -112,7 +145,7 @@
         <div class="wrap">
           <h2>Try it</h2>
           <p>A few megabytes to download, and no administrator rights needed.</p>
-          <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest">Download for Windows</a>
+          <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-setup.exe">Download for Windows</a>
         </div>
       </div>
     </main>

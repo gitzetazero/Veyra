@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { State } from './backend';
 import { useI18n } from './i18n';
+import { Progress } from './ui';
 
 interface Props {
   update: NonNullable<State['update']>;
@@ -24,7 +25,7 @@ export function UpdateNotice({ update, onInstall }: Props) {
   return (
     <div className="update">
       <span>{percent === null ? t('update.preparing') : t('update.progress', { percent })}</span>
-      <progress value={percent ?? 0} max={100} aria-label={t('update.preparing')} />
+      <Progress percent={percent} label={t('update.preparing')} />
     </div>
   );
 }

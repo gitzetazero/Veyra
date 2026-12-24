@@ -51,6 +51,11 @@ img {
   height: auto;
 }
 
+/* What comes in from a side starts outside. */
+main {
+  overflow-x: clip;
+}
+
 .wrap {
   width: min(1120px, 100% - 48px);
   margin-inline: auto;
@@ -106,6 +111,11 @@ h1 {
   font-weight: 680;
   line-height: 1.02;
   letter-spacing: -0.03em;
+}
+
+h1 > span,
+h1 > span > span {
+  display: block;
 }
 
 .offer p {
@@ -220,11 +230,96 @@ p + p {
   box-shadow: 0 0 0 1px var(--line);
 }
 
+/* The mods, as in the launcher, to be touched. */
+.mods {
+  padding: 20px 20px 16px;
+  background: var(--ink);
+  font-size: 16px;
+}
+
+.mods-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.mods-head img {
+  width: 64px;
+  height: 64px;
+}
+
+.mods-head strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.mods span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.mods label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--raised);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.mods label span {
+  margin-inline-start: auto;
+  font-weight: 400;
+}
+
+.mods input {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #4a4d50;
+  cursor: pointer;
+}
+
+.mods input::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #c8c9ca;
+}
+
+.mods input:checked {
+  background: var(--paper);
+}
+
+.mods input:checked::before {
+  background: var(--ink);
+  transform: translateX(16px);
+}
+
+.mods .mods-note {
+  min-height: 24px;
+  margin-top: 14px;
+  font-size: 15px;
+}
+
 .without h2 {
   max-width: none;
   font-size: clamp(40px, 8.4vw, 104px);
   line-height: 1.02;
   letter-spacing: -0.035em;
+}
+
+.without span {
+  display: block;
 }
 
 .without p {
@@ -379,5 +474,181 @@ footer p {
   .end {
     margin-top: 96px;
     padding-block: 64px;
+  }
+}
+
+/* ---------- Movement ---------- */
+
+/* Only opacity and transform, which are cheap to draw. What follows the scroll does it without any script. */
+:root {
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Goes a little too far and comes back. */
+  --spring: linear(0, 0.36 12%, 0.88 26%, 1.07 38%, 1.09 46%, 1.02 62%, 0.995 78%, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* From one language to the other. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  .brand path:first-child {
+    animation: arm 0.5s var(--out) backwards;
+  }
+
+  .brand path:last-child {
+    transform-origin: 62% 100%;
+    animation: unfold 0.6s 0.18s var(--spring) backwards;
+  }
+
+  /* Each line of the title comes up from behind an edge. */
+  h1 > span {
+    margin-block: -0.12em;
+    padding-block: 0.12em;
+    overflow: hidden;
+  }
+
+  h1 > span > span {
+    animation: lift 0.9s var(--out) backwards;
+  }
+
+  h1 > span:nth-child(2) > span {
+    animation-delay: 0.09s;
+  }
+
+  h1 > span:nth-child(3) > span {
+    animation-delay: 0.18s;
+  }
+
+  .offer > :not(h1) {
+    animation: rise 0.7s 0.34s var(--out) backwards;
+  }
+
+  .opening .window {
+    transform-origin: 50% 100%;
+    animation: stand 1.1s 0.12s var(--out) backwards;
+  }
+
+  .download {
+    transition: transform 0.4s var(--spring);
+  }
+
+  .download:hover {
+    transform: translateY(-3px) scale(1.02);
+  }
+
+  .download:active {
+    transform: scale(0.95);
+    transition-duration: 0.08s;
+  }
+
+  .mods input::before {
+    transition: transform 0.36s var(--spring);
+  }
+
+  @supports (animation-timeline: view()) {
+    section > h2,
+    section > p,
+    .instances h3,
+    .instances p,
+    .pair > :last-child,
+    .halves > *,
+    .questions dt,
+    .questions dd,
+    .end .wrap > * {
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 110px;
+    }
+
+    .instances img,
+    .instances svg {
+      animation: land linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 190px;
+    }
+
+    .pair .window {
+      transform-origin: 50% 0;
+      animation: tilt linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 420px;
+    }
+
+    .without span {
+      animation: slide linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 260px;
+    }
+
+    .without span:nth-child(2) {
+      animation-name: slide-back;
+    }
+  }
+}
+
+@keyframes arm {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+@keyframes lift {
+  from {
+    transform: translateY(110%);
+  }
+}
+
+@keyframes stand {
+  from {
+    opacity: 0;
+    transform: perspective(1100px) translateY(110px) rotateX(-22deg) scale(0.94);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) rotate(-24deg) scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(3px) rotate(4deg) scale(1.06);
+  }
+}
+
+@keyframes tilt {
+  from {
+    opacity: 0;
+    transform: perspective(1100px) translateY(80px) rotateX(24deg) scale(0.92);
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(-120px);
+  }
+}
+
+@keyframes slide-back {
+  from {
+    opacity: 0;
+    transform: translateX(120px);
   }
 }

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Small pieces shared by the screens.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from './i18n';
 import { VeyraMark } from './icons';
+import { still } from './transition';
 import type { Entry, Source, Status } from './backend';
 
 export function Cover({ entry }: { entry: Pick<Entry, 'name' | 'source' | 'cover'> }) {
@@ -83,6 +84,46 @@ export function MemorySelect({
         </option>
       ))}
     </select>
+  );
+}
+
+const BLOCKS = 10;
+
+/**
+ * A block that moves along the bar. An animation without end would draw as many times a second as the screen can, and
+ * use a third of a processor core for as long as an installation takes. This draws six times.
+ */
+function Going() {
+  const block = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (still.matches) return;
+    let place = 0;
+    const timer = setInterval(() => {
+      place = (place + 1) % BLOCKS;
+      if (block.current) block.current.style.transform = `translateX(${place * 100}%)`;
+    }, 160);
+    return () => clearInterval(timer);
+  }, []);
+  return <span ref={block} className="progress-going" />;
+}
+
+/** How far something is. Without a value, it only shows that it goes on. */
+export function Progress({ label, percent }: { label: string; percent: number | null }) {
+  return (
+    <span
+      className="progress"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent ?? undefined}
+    >
+      {percent === null ? (
+        <Going />
+      ) : (
+        <span className="progress-value" style={{ transform: `scaleX(${percent / 100})` }} />
+      )}
+    </span>
   );
 }
 

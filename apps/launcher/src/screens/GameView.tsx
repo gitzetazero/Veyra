@@ -15,7 +15,8 @@ import {
 } from '../backend';
 import { useI18n } from '../i18n';
 import { CloseIcon, PlusIcon, SearchIcon } from '../icons';
-import { Cover, MemorySelect, Option, Switch, useProgressText, useSourceName } from '../ui';
+import { transition } from '../transition';
+import { Cover, MemorySelect, Option, Progress, Switch, useProgressText, useSourceName } from '../ui';
 import { ConfirmDialog } from './ConfirmDialog';
 import { RowText } from './Library';
 
@@ -112,7 +113,7 @@ export function GameView({ game, dispatch, onFailed, onNotice }: Props) {
                 key={name}
                 className="tab"
                 aria-current={tab === name ? 'page' : undefined}
-                onClick={() => setTab(name)}
+                onClick={() => transition('tab', () => setTab(name))}
               >
                 {t(`tab.${name}`)}
               </button>
@@ -147,12 +148,11 @@ function MainButton({ game: { id, status, problem }, dispatch }: Pick<Props, 'ga
   const { t } = useI18n();
   const progressText = useProgressText();
   if (status.kind === 'installing' || status.kind === 'busy') {
-    // Without a value, the bar moves to show that something is happening.
     const percent = status.kind === 'installing' ? status.percent : null;
     return (
       <div className="download">
         <p>{progressText(status)}</p>
-        <progress value={percent ?? undefined} max={100} aria-label={progressText(status)} />
+        <Progress percent={percent} label={progressText(status)} />
         {status.kind === 'installing' && (
           <div className="download-actions">
             <button className="row-action" onClick={() => void dispatch({ type: 'cancel', id })}>

@@ -23,6 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cp apps/launcher/public/{block,horizon}.svg .github/assets/banner.png site/assets/ && cp apps/launcher/app-icon.svg site/assets/icon.svg
+      # A page whose button leads nowhere is not published. If this fails, publish the release and run it again.
+      - run: curl -fsSIL -o /dev/null https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-setup.exe
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

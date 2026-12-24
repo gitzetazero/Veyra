@@ -4457,7 +4457,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "veyra-launcher"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde_json",
  "tauri",
@@ -4471,7 +4471,7 @@ dependencies = [
 
 [[package]]
 name = "veyra-launcher-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.23.1",
  "chacha20poly1305",
