@@ -100,6 +100,8 @@ svg {
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* What moves in never makes the window scroll. */
+  overflow: clip;
 }
 
 .titlebar {
@@ -551,6 +553,8 @@ svg {
 }
 
 .row-text .row-name {
+  width: fit-content;
+  max-width: 100%;
   overflow: hidden;
   font-size: 15px;
   font-weight: 600;
@@ -976,11 +980,11 @@ svg {
 
 @media (prefers-reduced-motion: no-preference) {
   /* Opening Veyra: the logo unfolds and the instances arrive one after another. */
-  .brand path:first-child {
+  :root:not([data-move]) .brand path:first-child {
     animation: arm 420ms var(--out) backwards;
   }
 
-  .brand path:last-child {
+  :root:not([data-move]) .brand path:last-child {
     transform-origin: 62% 100%;
     animation: unfold 520ms 140ms var(--spring) backwards;
   }
@@ -1020,16 +1024,27 @@ svg {
     --place: 5;
   }
 
-  /* From one screen to another (transition.ts). The cover and the name travel; the rest gives way. */
-  .content {
+  /*
+   * From one screen to another (transition.ts). Only what moves takes part. A picture of the whole window would fade
+   * the title bar out and in again, although it stays, and the mouse would no longer be over what it points at.
+   */
+  :root {
+    view-transition-name: none;
+  }
+
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  :root:not([data-move='tab']) .content {
     view-transition-name: content;
   }
 
-  .game-head .cover {
+  :root:not([data-move='tab']) .game-head .cover {
     view-transition-name: cover;
   }
 
-  .game-title h1 {
+  :root:not([data-move='tab']) .game-title h1 {
     width: fit-content;
     view-transition-name: name;
   }
@@ -1043,23 +1058,26 @@ svg {
     animation-timing-function: var(--out);
   }
 
-  /* What leaves is gone before the rest comes, so that they are never read one over the other. */
-  ::view-transition-old(root),
-  ::view-transition-old(name) {
-    animation: leave 70ms ease-in both;
+  /* The same in both screens: one picture travels, and is never seen through. */
+  ::view-transition-old(cover),
+  ::view-transition-old(name),
+  ::view-transition-old(tab) {
+    animation: none;
+    opacity: 0;
   }
 
-  ::view-transition-new(root),
-  ::view-transition-new(name) {
-    animation: appear 160ms 50ms ease-out both;
+  ::view-transition-new(cover),
+  ::view-transition-new(name),
+  ::view-transition-new(tab) {
+    animation: none;
   }
 
   ::view-transition-old(content) {
-    animation: leave-left 80ms ease-in both;
+    animation: leave-left 90ms ease-out both;
   }
 
   ::view-transition-new(content) {
-    animation: from-right 320ms 60ms var(--out) both;
+    animation: from-right 300ms 20ms var(--out) both;
   }
 
   [data-move='back']::view-transition-old(content) {
@@ -1070,17 +1088,17 @@ svg {
     animation-name: from-left;
   }
 
-  [data-move='tab']::view-transition-old(content) {
-    animation: leave 60ms ease-in both;
+  [data-move='back'] .footer {
+    animation: appear 200ms ease-out;
   }
 
-  [data-move='tab']::view-transition-new(content) {
-    animation: appear 180ms 40ms ease-out both;
+  [data-move='tab'] .tabs ~ :not(dialog) {
+    animation: from-above 240ms var(--out);
   }
 
   /* Mods and worlds are read after the page opens. */
-  .game .mod {
-    animation: from-below 300ms var(--out) backwards;
+  [data-move='open'] .game .mod {
+    animation: from-above 300ms var(--out) backwards;
     animation-delay: calc(25ms * var(--place, 0));
   }
 
@@ -1094,7 +1112,7 @@ svg {
   }
 
   .accounts:popover-open .account {
-    animation: from-below 260ms var(--out) backwards;
+    animation: from-above 260ms var(--out) backwards;
     animation-delay: calc(30ms * var(--place, 0));
   }
 
@@ -1177,7 +1195,7 @@ svg {
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(22px);
+    transform: translateY(-16px);
   }
 }
 
@@ -1218,6 +1236,14 @@ svg {
   from {
     opacity: 0;
     transform: translateX(36px);
+  }
+}
+
+/* For what is in a list: coming from below would show its scroll bar for a moment. */
+@keyframes from-above {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
   }
 }
 
