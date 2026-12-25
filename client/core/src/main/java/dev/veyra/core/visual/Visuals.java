@@ -53,6 +53,9 @@ public final class Visuals {
         });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player) {
+                if (Modules.DING.on()) {
+                    Modules.DING.hit();
+                }
                 if (Modules.HITS.on()) {
                     Modules.HITS.hit(entity);
                 }

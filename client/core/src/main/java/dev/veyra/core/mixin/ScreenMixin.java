@@ -7,6 +7,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.veyra.core.menu.Framed;
 import dev.veyra.core.menu.Opening;
 import dev.veyra.core.menu.Skin;
+import dev.veyra.core.modules.Modules;
 import dev.veyra.core.ui.Scene;
 import java.util.HashSet;
 import java.util.List;
@@ -18,6 +19,8 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import org.joml.Matrix3x2f;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -37,6 +40,10 @@ abstract class ScreenMixin implements Framed {
 
     @Unique
     private @Nullable ScreenRectangle veyra$frame;
+
+    /** Where this menu is drawn, while it moves. */
+    @Unique
+    private @Nullable Matrix3x2f veyra$place;
 
     @Shadow
     public abstract List<? extends GuiEventListener> children();
@@ -75,12 +82,42 @@ abstract class ScreenMixin implements Framed {
 
     @WrapMethod(method = "extractRenderStateWithTooltipAndSubtitles")
     private void veyra$draw(GuiGraphicsExtractor graphics, Operation<Void> draw) {
-        Screen before = Skin.draw((Screen) (Object) this);
+        Screen screen = (Screen) (Object) this;
+        Screen before = Skin.draw(screen);
+        boolean moves = Modules.WINDOWS.on() && screen instanceof AbstractContainerScreen<?>;
+        veyra$place = moves ? new Matrix3x2f(graphics.pose()) : null;
+        graphics.pose().pushMatrix();
+        try {
+            if (moves) {
+                Modules.WINDOWS.move(graphics, screen);
+            }
+            draw.call(graphics);
+        } finally {
+            graphics.pose().popMatrix();
+            Skin.leave(before);
+        }
+        Modules.PULSE.draw(graphics);
+    }
+
+    /** What makes the world darker stays still while a chest arrives. */
+    @WrapMethod(method = "extractTransparentBackground")
+    private void veyra$still(GuiGraphicsExtractor graphics, Operation<Void> draw) {
+        if (veyra$place == null) {
+            draw.call(graphics);
+            return;
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().set(veyra$place);
         try {
             draw.call(graphics);
         } finally {
-            Skin.leave(before);
+            graphics.pose().popMatrix();
         }
+    }
+
+    @Inject(method = "removed", at = @At("HEAD"))
+    private void veyra$closed(CallbackInfo info) {
+        Modules.WINDOWS.closed();
     }
 
     @WrapOperation(
@@ -102,7 +139,10 @@ abstract class ScreenMixin implements Framed {
     @Inject(method = "extractPanorama", at = @At("HEAD"), cancellable = true)
     private void veyra$scene(GuiGraphicsExtractor graphics, CallbackInfo info) {
         Screen screen = (Screen) (Object) this;
-        Scene.draw(graphics, screen.width, screen.height);
+        Scene.move();
+        if (!Modules.BACKDROP.draw(graphics, screen.width, screen.height)) {
+            Scene.draw(graphics, screen.width, screen.height);
+        }
         info.cancel();
     }
 

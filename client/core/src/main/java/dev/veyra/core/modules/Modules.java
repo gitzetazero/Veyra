@@ -9,13 +9,21 @@ import dev.veyra.core.body.Looks;
 import dev.veyra.core.body.Walk;
 import dev.veyra.core.option.Option;
 import dev.veyra.core.ui.Canvas;
+import dev.veyra.core.visual.Alert;
+import dev.veyra.core.visual.Arrival;
+import dev.veyra.core.visual.Backdrop;
 import dev.veyra.core.visual.Blade;
 import dev.veyra.core.visual.Blur;
 import dev.veyra.core.visual.BodyLight;
 import dev.veyra.core.visual.Bright;
 import dev.veyra.core.visual.Clean;
+import dev.veyra.core.visual.Crystals;
 import dev.veyra.core.visual.Daytime;
+import dev.veyra.core.visual.Ding;
+import dev.veyra.core.visual.Flights;
 import dev.veyra.core.visual.Focus;
+import dev.veyra.core.visual.Frames;
+import dev.veyra.core.visual.Fuse;
 import dev.veyra.core.visual.Grade;
 import dev.veyra.core.visual.Ground;
 import dev.veyra.core.visual.Halo;
@@ -26,20 +34,28 @@ import dev.veyra.core.visual.Hat;
 import dev.veyra.core.visual.Hits;
 import dev.veyra.core.visual.HurtTint;
 import dev.veyra.core.visual.Kills;
+import dev.veyra.core.visual.Loot;
 import dev.veyra.core.visual.Mist;
 import dev.veyra.core.visual.Motes;
 import dev.veyra.core.visual.Orbit;
 import dev.veyra.core.visual.Outline;
 import dev.veyra.core.visual.Pet;
+import dev.veyra.core.visual.Pulse;
+import dev.veyra.core.visual.Quiet;
 import dev.veyra.core.visual.Rays;
 import dev.veyra.core.visual.Ripples;
+import dev.veyra.core.visual.Shards;
 import dev.veyra.core.visual.Sky;
+import dev.veyra.core.visual.Steps;
+import dev.veyra.core.visual.Straight;
+import dev.veyra.core.visual.Swords;
 import dev.veyra.core.visual.Target;
 import dev.veyra.core.visual.Tone;
 import dev.veyra.core.visual.Totem;
 import dev.veyra.core.visual.Trail;
 import dev.veyra.core.visual.Visuals;
 import dev.veyra.core.visual.Water;
+import dev.veyra.core.visual.Waypoints;
 import dev.veyra.core.visual.Weather;
 import dev.veyra.core.visual.Wings;
 import java.io.IOException;
@@ -93,6 +109,19 @@ public final class Modules {
     public static final Hat HAT = new Hat();
     public static final Target TARGET = new Target();
     public static final Totem TOTEM = new Totem();
+    public static final Crystals CRYSTALS = new Crystals();
+    public static final Fuse FUSE = new Fuse();
+    public static final Loot LOOT = new Loot();
+    public static final Straight STRAIGHT = new Straight();
+    public static final Frames FRAMES = new Frames();
+    public static final Quiet QUIET = new Quiet();
+    public static final Ding DING = new Ding();
+    public static final Swords SWORDS = new Swords();
+    public static final Talk TALK = new Talk();
+    public static final Windows WINDOWS = new Windows();
+    public static final Pulse PULSE = new Pulse();
+    public static final Backdrop BACKDROP = new Backdrop();
+    private static final Alert ALERT = new Alert();
     private static final Effects EFFECTS = new Effects();
     private static final Crosshair CROSSHAIR = new Crosshair();
 
@@ -108,6 +137,14 @@ public final class Modules {
             TONE,
             BRIGHT,
             new Motes(),
+            CRYSTALS,
+            FUSE,
+            LOOT,
+            new Shards(),
+            new Flights(),
+            STRAIGHT,
+            FRAMES,
+            QUIET,
             BODY_LIGHT,
             CAPE,
             new Wings(),
@@ -115,6 +152,8 @@ public final class Modules {
             HAT,
             new Trail(),
             new Ripples(),
+            new Steps(),
+            new Arrival(),
             new Pet(),
             new Orbit(),
             EMOTES,
@@ -126,6 +165,8 @@ public final class Modules {
             KILLS,
             TOTEM,
             HURT,
+            DING,
+            SWORDS,
             HAND_LIGHT,
             HAND_FIRE,
             HAND_ECHO,
@@ -137,6 +178,11 @@ public final class Modules {
             BLUR,
             FOCUS,
             CLEAN,
+            ALERT,
+            TALK,
+            WINDOWS,
+            PULSE,
+            BACKDROP,
             CROSSHAIR,
             CLICKS,
             new Keys(),
@@ -144,6 +190,7 @@ public final class Modules {
             new Fps(),
             new Ping(),
             new Coords(),
+            new Waypoints(),
             EFFECTS,
             ZOOM,
             SIGHT,
@@ -180,6 +227,18 @@ public final class Modules {
         }
         list();
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, VeyraClient.id("modules"), Modules::draw);
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR, VeyraClient.id("alert"), graphics -> {
+            Minecraft client = Minecraft.getInstance();
+            if (ALERT.on() && client.player != null) {
+                Canvas canvas = Canvas.begin(graphics);
+                ALERT.draw(
+                        canvas,
+                        client.player,
+                        client.getWindow().getWidth(),
+                        client.getWindow().getHeight());
+                canvas.end();
+            }
+        });
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, game -> graphics -> {
             Minecraft client = Minecraft.getInstance();
             if (!CROSSHAIR.on() || client.player == null) {
@@ -202,6 +261,11 @@ public final class Modules {
     public static void turn(Module module, boolean on) {
         module.turn(on);
         list();
+        Minecraft client = Minecraft.getInstance();
+        if (module == STRAIGHT && client != null && client.level != null) {
+            // The blocks that are already there have to be drawn again.
+            client.levelExtractor.allChanged();
+        }
     }
 
     public static void save() {

@@ -45,16 +45,7 @@ final class Marks {
     private static void beam(Glow glow, View view, float x, float y, float z, float size, float gone, int color) {
         float wide = size * 0.42F * (1 - gone) * (1 - gone);
         float high = 9 * (1 - (1 - gone) * (1 - gone) * (1 - gone) * (1 - gone));
-        // It turns with the camera, always standing.
-        float sx = view.side().x;
-        float sz = view.side().z;
-        float length = Math.max(0.001F, (float) Math.sqrt(sx * sx + sz * sz));
-        sx *= wide / length;
-        sz *= wide / length;
-        glow.corner(Glow.Shape.BEAM, x - sx, y, z - sz, 0, 0, 0, color);
-        glow.corner(Glow.Shape.BEAM, x + sx, y, z + sz, 1, 0, 0, color);
-        glow.corner(Glow.Shape.BEAM, x + sx, y + high, z + sz, 1, 1, 0, color);
-        glow.corner(Glow.Shape.BEAM, x - sx, y + high, z - sz, 0, 1, 0, color);
+        view.standing(glow, Glow.Shape.BEAM, x, y, z, wide, high, 0, color);
         glow.ground(Glow.Shape.RIPPLE, x, y, z, size, gone, color);
     }
 }

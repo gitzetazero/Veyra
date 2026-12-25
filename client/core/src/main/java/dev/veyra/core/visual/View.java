@@ -92,4 +92,24 @@ record View(
                 moment,
                 color);
     }
+
+    /** A shape that turns with the camera but always stands on a place. */
+    void standing(
+            Glow glow,
+            Glow.Shape shape,
+            float px,
+            float py,
+            float pz,
+            float wide,
+            float high,
+            float moment,
+            int color) {
+        float length = Math.max(0.001F, (float) Math.sqrt(side.x * side.x + side.z * side.z));
+        float sx = side.x * wide / length;
+        float sz = side.z * wide / length;
+        glow.corner(shape, px - sx, py, pz - sz, 0, 0, moment, color);
+        glow.corner(shape, px + sx, py, pz + sz, 1, 0, moment, color);
+        glow.corner(shape, px + sx, py + high, pz + sz, 1, 1, moment, color);
+        glow.corner(shape, px - sx, py + high, pz - sz, 0, 1, moment, color);
+    }
 }

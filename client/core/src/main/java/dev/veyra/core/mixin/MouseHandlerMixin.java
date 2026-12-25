@@ -24,6 +24,9 @@ abstract class MouseHandlerMixin {
     /** Counts the clicks. It only looks: what the game does with them stays the same. */
     @Inject(method = "onButton", at = @At("HEAD"))
     private void veyra$count(long window, MouseButtonInfo button, int action, CallbackInfo info) {
+        if (action == 1 && Modules.PULSE.on() && minecraft.gui.screen() != null) {
+            Modules.PULSE.click(minecraft);
+        }
         if (action != 1 || !Modules.CLICKS.on() || minecraft.gui.screen() != null) {
             return;
         }
@@ -31,6 +34,14 @@ abstract class MouseHandlerMixin {
             Modules.CLICKS.left();
         } else if (button.isRightMouse()) {
             Modules.CLICKS.right();
+        }
+    }
+
+    /** While it looks closer, the wheel says how much. */
+    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
+    private void veyra$closer(long window, double x, double y, CallbackInfo info) {
+        if (minecraft.gui.screen() == null && Modules.ZOOM.scroll(y)) {
+            info.cancel();
         }
     }
 

@@ -12,9 +12,12 @@ import net.minecraft.util.Mth;
 /** Small lights in the air, all around. They are worked out from the time, so nothing is kept about them. */
 public final class Motes extends Visual {
     private static final float ROOM = 18;
-    private static final Glow.Shape[] SHAPES = {Glow.Shape.DISC, Glow.Shape.SPARKLE, Glow.Shape.FLAKE};
+    private static final Glow.Shape[] SHAPES = {
+        Glow.Shape.DISC, Glow.Shape.SPARKLE, Glow.Shape.FLAKE, Glow.Shape.GLYPH, Glow.Shape.STREAK
+    };
+    private static final int COMETS = 4;
 
-    private final Choice shape = has(new Choice("shape", "lights", "stars", "snow"));
+    private final Choice shape = has(new Choice("shape", "lights", "stars", "snow", "glyphs", "comets"));
     private final Tint tint = has(new Tint(5));
     private final Level amount = has(Level.percent("amount"));
     private final Level size = has(Level.percent("size"));
@@ -45,9 +48,29 @@ public final class Motes extends Visual {
         }
     }
 
+    private void comet(Glow glow, View view, float x, float y, float z, float turn, float which, float seen) {
+        float long_ = (0.7F + 0.6F * which) * size.part();
+        float ax = Mth.cos(turn) * long_;
+        float ay = Mth.sin(turn * 1.7F) * long_ * 0.35F;
+        float az = Mth.sin(turn) * long_;
+        view.streak(
+                glow,
+                Glow.Shape.STREAK,
+                x,
+                y,
+                z,
+                ax,
+                ay,
+                az,
+                0.06F * size.part(),
+                0,
+                Glow.fade(tint.at(1 - which), seen),
+                Glow.fade(tint.at(which), seen));
+    }
+
     @Override
     void draw(Glow glow, View view) {
-        int count = Math.round(170 * amount.part());
+        int count = Math.round(320 * amount.part());
         boolean falls = shape.index() == 2;
         float now = view.now();
         for (int i = 0; i < count; i++) {
@@ -64,14 +87,21 @@ public final class Motes extends Visual {
             }
             float seen = Math.min(1, (1 - away) * 3) * Math.min(1, (away - 0.09F) * 8);
             float beat = falls ? 1 : 0.55F + 0.45F * (float) Math.sin(now * (0.8F + b) + own);
+            if (shape.index() == COMETS) {
+                if (i % 2 == 0 && away > 0.25F) {
+                    comet(glow, view, x, y, z, own + now * 0.05F, b, seen);
+                }
+                continue;
+            }
+            boolean glyph = SHAPES[shape.index()] == Glow.Shape.GLYPH;
             view.facing(
                     glow,
                     SHAPES[shape.index()],
                     x,
                     y,
                     z,
-                    (0.045F + 0.05F * c) * size.part(),
-                    0,
+                    (glyph ? 0.17F : 0.06F) * size.part() + 0.05F * c * size.part(),
+                    glyph ? View.part(now * 0.06F + a) : 0,
                     Glow.fade(tint.at(b), seen * beat));
         }
     }

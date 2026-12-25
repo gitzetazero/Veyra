@@ -53,7 +53,8 @@ public final class Scene {
         return opened == 0 ? 0 : Util.getMillis() - opened;
     }
 
-    public static void draw(GuiGraphicsExtractor graphics, int width, int height) {
+    /** Follows the time and the mouse: once each time that something is drawn behind a menu. */
+    public static void move() {
         Minecraft minecraft = Minecraft.getInstance();
         long now = Util.getMillis();
         // The game's own loading screen covers it at first.
@@ -65,6 +66,9 @@ public final class Scene {
         last = now;
         lookX += (aim(minecraft.mouseHandler.getScaledXPos(window), window.getGuiScaledWidth()) - lookX) * follow;
         lookY += (aim(minecraft.mouseHandler.getScaledYPos(window), window.getGuiScaledHeight()) - lookY) * follow;
+    }
+
+    public static void draw(GuiGraphicsExtractor graphics, int width, int height) {
         float left = 1 - Math.min(1, since() / (float) RISING);
         float rise = 1 - left * left * left;
         graphics.guiRenderState.addGuiElement(
