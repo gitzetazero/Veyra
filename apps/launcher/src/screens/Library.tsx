@@ -13,7 +13,7 @@ import {
 } from '../backend';
 import { useI18n } from '../i18n';
 import { CloseIcon, FileIcon, SearchIcon } from '../icons';
-import { Cover, Progress, useProgressText, useSourceName } from '../ui';
+import { Cover, Progress, useProgressText, useSourceName, versionsOf } from '../ui';
 
 export interface Find {
   active: boolean;
@@ -177,7 +177,7 @@ function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
   const switcher = status.kind === 'ready' && !problem ? accounts : null;
   const detail = {
     new: game.source === 'horizon' ? t('horizon.summary') : t('game.notInstalled'),
-    ready: [sourceName(game.source), game.minecraft].filter(Boolean).join(', '),
+    ready: [sourceName(game.source), versionsOf(game)].filter(Boolean).join(', '),
     running: t('game.running'),
     busy: t('install.preparing'),
     installing: progressText(status),

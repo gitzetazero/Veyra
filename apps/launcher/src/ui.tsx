@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from './i18n';
 import { VeyraMark } from './icons';
 import { still } from './transition';
-import type { Entry, Source, Status } from './backend';
+import type { Entry, Game, Source, Status } from './backend';
 
 export function Cover({ entry }: { entry: Pick<Entry, 'name' | 'source' | 'cover'> }) {
   // Covers come from the internet, which may not be there.
@@ -19,6 +19,11 @@ export function Cover({ entry }: { entry: Pick<Entry, 'name' | 'source' | 'cover
       {entry.source === 'official' ? <VeyraMark /> : entry.name.charAt(0).toUpperCase()}
     </span>
   );
+}
+
+/** Its Minecraft version, or all the ones whose servers it can join. */
+export function versionsOf({ minecraft, serversSince }: Game): string {
+  return minecraft && serversSince ? `${serversSince} – ${minecraft}` : minecraft;
 }
 
 const SOURCE_NAMES: Record<Exclude<Source, 'official'>, string> = {

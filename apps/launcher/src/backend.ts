@@ -57,6 +57,8 @@ export interface Game {
   cover: string | null;
   /** Minecraft version. Empty until known. */
   minecraft: string;
+  /** The oldest version whose servers it can join, when that is not only its own. */
+  serversSince: string | null;
   loader: { kind: string; version: string } | null;
   memoryGb: number;
   installed: boolean;

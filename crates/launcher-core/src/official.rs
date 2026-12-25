@@ -15,6 +15,8 @@ use crate::{
 };
 
 pub const MINECRAFT: &str = "26.4.1";
+/// ViaFabricPlus goes further back, but this is what VEYRA checks.
+pub const SERVERS_SINCE: &str = "1.8.8";
 const FABRIC: &str = "0.20.1";
 
 #[derive(Deserialize)]
@@ -27,6 +29,7 @@ struct Listed {
 
 pub fn game(memory_gb: u8) -> Game {
     let mut game = Game::new(OFFICIAL_ID, "VEYRA", Source::Official, memory_gb);
+    game.servers_since = Some(SERVERS_SINCE);
     pin(&mut game);
     game
 }
