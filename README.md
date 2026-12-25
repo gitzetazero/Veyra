@@ -21,6 +21,27 @@
   <img src=".github/assets/options.png" width="49%" alt="The options of an instance: Minecraft version, memory, folder, duplicate and remove.">
 </p>
 
+## The VEYRA client
+
+<img src=".github/assets/client-menu.jpg" alt="The main menu of the VEYRA client in Spanish: an aurora over a lake at night, the buttons in the middle and the player on the right.">
+
+VEYRA has its own client, with 68 modules that you turn on and off in a panel (right Shift):
+
+- **Visuals**: skies, water and weather, wings, auras, capes, hats, pets, trails, hits, swords, totems and looks for the whole picture, each with its colours and options.
+- **Presets**: twelve sets of visuals that go well together, with photos, to start from.
+- **While playing**: FPS, keys, clicks, armour, ping, coordinates, waypoints, crosshair and zoom.
+
+None of it is a cheat. Each server has its own rules about mods, so read them before you join.
+
+<p align="center">
+  <img src="client/core/src/main/resources/assets/veyra/photos/embers/0.jpg" width="49%" alt="Wings of fire under a burning sky.">
+  <img src="client/core/src/main/resources/assets/veyra/photos/neon/0.jpg" width="49%" alt="A ground of pink neon lines between dark towers at night.">
+  <img src="client/core/src/main/resources/assets/veyra/photos/void/0.jpg" width="49%" alt="A player made of a violet galaxy, under a sky of the same colour.">
+  <img src="client/core/src/main/resources/assets/veyra/photos/ice/0.jpg" width="49%" alt="A world of ice and snow in blue light.">
+</p>
+
+<img src=".github/assets/client-presets.jpg" alt="The panel of the client in Spanish, with the list of presets and their photos.">
+
 ## What it takes care of
 
 - **Mods**: turn them on and off, add them and update them.
