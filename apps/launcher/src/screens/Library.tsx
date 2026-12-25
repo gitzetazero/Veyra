@@ -150,10 +150,21 @@ export function Library({ games, horizonAccounts, missing, dispatch, find, onFin
   );
 }
 
-export function RowText({ name, bad, children }: { name: string; bad?: boolean; children: ReactNode }) {
+interface RowTextProps {
+  name: string;
+  /** What it is, next to its name. */
+  about?: string | null;
+  bad?: boolean;
+  children: ReactNode;
+}
+
+export function RowText({ name, about, bad, children }: RowTextProps) {
   return (
     <span className="row-text">
-      <span className="row-name">{name}</span>
+      <span className="row-title">
+        <span className="row-name">{name}</span>
+        {about && <span className="muted">{about}</span>}
+      </span>
       <span className={bad ? 'bad' : 'muted'}>{children}</span>
     </span>
   );
@@ -188,6 +199,9 @@ function GameRow({ game, accounts, missing, featured, dispatch, onOpen }: GameRo
     installing: progressText(status),
   }[status.kind];
 
+  // Before it is installed, the second line already says it.
+  const about = game.source === 'horizon' && (status.kind !== 'new' || problem) ? t('horizon.summary') : null;
+
   const button = (
     {
       new: [problem ? t('install.retry') : t('install.action'), { type: 'prepare', id }, false],
@@ -202,7 +216,7 @@ function GameRow({ game, accounts, missing, featured, dispatch, onOpen }: GameRo
     <li className={`row${featured ? ' row-featured' : ''}`} data-status={status.kind}>
       <button className="row-main" data-game={id} onClick={() => onOpen(id)}>
         <Cover entry={game} />
-        <RowText name={name} bad={idle && problem !== null}>
+        <RowText name={name} about={about} bad={idle && problem !== null}>
           {/* Its place is kept by a space. */}
           {idle && problem ? t(`error.${problem}`) : switcher ? '\u00a0' : detail}
           {status.kind === 'installing' && <Progress percent={status.percent} label={name} />}

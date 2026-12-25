@@ -569,9 +569,23 @@ svg {
   font-size: 13.5px;
 }
 
+.row-text .row-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.row-title .muted {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .row-text .row-name {
-  width: fit-content;
-  max-width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   font-size: 15px;
   font-weight: 600;
