@@ -2,7 +2,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { act, type Account, type Accounts, type Action, type Problem } from './backend';
 import { useI18n } from './i18n';
-import { CheckIcon, ChevronIcon, PlusIcon, RemoveIcon, SkinIcon, UserIcon } from './icons';
+import { CheckIcon, ChevronIcon, PlusIcon, RemoveIcon, UserIcon } from './icons';
 
 /** The menu with VEYRA's accounts. */
 export const ACCOUNTS_MENU = 'accounts';
@@ -20,12 +20,12 @@ interface Props {
   problem?: Problem | null;
   /** They are Horizon's accounts. All of them are Premium, and the code and the problems are shown elsewhere. */
   horizon?: boolean;
-  /** Opens the skins and capes of the account in use. */
-  onDress?: () => void;
+  /** The names of Horizon's accounts that are not in VEYRA, which cannot change their skins. */
+  missing?: string[];
 }
 
 /** The account in use and a menu to change, add and remove accounts. */
-export function AccountSwitcher({ accounts, code = null, problem = null, horizon = false, onDress }: Props) {
+export function AccountSwitcher({ accounts, code = null, problem = null, horizon = false, missing = [] }: Props) {
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -104,12 +104,6 @@ export function AccountSwitcher({ accounts, code = null, problem = null, horizon
       >
         {horizon && <p className="account-title muted">{t('horizon.accounts')}</p>}
         {accounts.list.length > 0 && <ul className="account-list">{accounts.list.map(row)}</ul>}
-        {onDress && active?.kind === 'premium' && (
-          <button className="account-add" onClick={onDress}>
-            <SkinIcon />
-            {t('skin.change')}
-          </button>
-        )}
         {code ? (
           <div className="sign-in" role="status">
             <p className="muted">{t('account.code')}</p>
@@ -153,6 +147,11 @@ export function AccountSwitcher({ accounts, code = null, problem = null, horizon
             {t('account.addOffline')}
           </button>
         )}
+        {missing.map((name) => (
+          <p key={name} className="account-help muted">
+            {t('horizon.notHere', { name })}
+          </p>
+        ))}
         {error ? (
           <p className="account-help bad" role="alert">
             {t(`error.${error}`)}

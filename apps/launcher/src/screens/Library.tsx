@@ -25,6 +25,8 @@ interface Props {
   games: Game[];
   /** The accounts signed in to Horizon, once they are known. */
   horizonAccounts: Accounts | null;
+  /** The names of the ones that are not in VEYRA. */
+  missing: string[];
   dispatch: (action: Action) => void;
   find: Find;
   onFind: (find: Find) => void;
@@ -34,7 +36,7 @@ interface Props {
   onFailed: (problem: Problem) => void;
 }
 
-export function Library({ games, horizonAccounts, dispatch, find, onFind, focusId, onOpen, onFailed }: Props) {
+export function Library({ games, horizonAccounts, missing, dispatch, find, onFind, focusId, onOpen, onFailed }: Props) {
   const { t } = useI18n();
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -64,6 +66,7 @@ export function Library({ games, horizonAccounts, dispatch, find, onFind, focusI
       key={game.id}
       game={game}
       accounts={game.source === 'horizon' ? horizonAccounts : null}
+      missing={missing}
       featured={featured}
       dispatch={dispatch}
       onOpen={onOpen}
@@ -160,13 +163,15 @@ interface GameRowProps {
   game: Game;
   /** Its own accounts, if it does not use VEYRA's. */
   accounts: Accounts | null;
+  /** The names of the ones that are not in VEYRA. */
+  missing: string[];
   /** Larger row whose main button is always visible. */
   featured: boolean;
   dispatch: (action: Action) => void;
   onOpen: (id: string) => void;
 }
 
-function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
+function GameRow({ game, accounts, missing, featured, dispatch, onOpen }: GameRowProps) {
   const { t } = useI18n();
   const sourceName = useSourceName();
   const progressText = useProgressText();
@@ -205,7 +210,7 @@ function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
       </button>
       {switcher && (
         <div className="row-account">
-          <AccountSwitcher horizon accounts={switcher} />
+          <AccountSwitcher horizon accounts={switcher} missing={missing} />
         </div>
       )}
       {button && (

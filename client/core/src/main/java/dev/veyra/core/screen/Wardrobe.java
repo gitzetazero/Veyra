@@ -206,7 +206,7 @@ public final class Wardrobe extends Sheet {
 
     @Override
     void settle() {
-        int across = px(290);
+        int across = px(330);
         search.put(left + wide - px(56) - across, top + px(13), across, px(34));
         int full = px(SIDE - 2 * SPACE);
         int tall = px(38);

@@ -221,10 +221,27 @@ svg {
 .footer {
   display: flex;
   justify-content: space-between;
+  gap: 24px;
   flex: none;
   height: 52px;
   padding-inline: var(--edge);
   border-top: 1px solid var(--line);
+}
+
+.footer .text-button {
+  flex: none;
+}
+
+.footer-player {
+  display: flex;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* Only the name gives way. */
+.footer-player .text-button:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .text-button {
