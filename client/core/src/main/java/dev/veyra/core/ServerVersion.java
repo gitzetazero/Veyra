@@ -32,8 +32,10 @@ final class ServerVersion {
     private static final int READ = 3000;
     private static final int LONGEST = 1 << 21;
 
+    /** With so few digits, whatever a server says is read at once. */
     private static final Pattern NUMBER =
-            Pattern.compile("(?<![\\d.])(\\d+\\.\\d+(?:\\.\\d+)?)(\\.[xX*])?(?![\\d]|\\.\\d)");
+            Pattern.compile("(?<![\\d.])(\\d{1,3}+\\.\\d{1,3}+(?:\\.\\d{1,3}+)?+)(\\.[xX*])?+(?!\\d|\\.\\d)");
+
     private static final Pattern STYLE = Pattern.compile("§.");
     /** What is in front of many servers. Its version says nothing about the game behind. */
     private static final Pattern PROXY =

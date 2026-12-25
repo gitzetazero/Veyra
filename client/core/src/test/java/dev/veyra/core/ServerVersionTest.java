@@ -3,10 +3,12 @@ package dev.veyra.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.veyra.core.ServerVersion.Answer;
 import dev.veyra.core.ServerVersion.Known;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -56,6 +58,14 @@ class ServerVersionTest {
             assertEquals(OWN, behind(name, 47, 47, 767, OWN), name);
         }
         assertEquals(OWN, behind("Waterfall 1.21", 767, 47, 767, OWN));
+    }
+
+    @Test
+    void aNameMadeToWasteTimeIsReadAtOnce() {
+        String nines = "9".repeat(200_000);
+        for (String name : List.of(nines, "1." + nines, "1.8." + nines, "9.".repeat(100_000))) {
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> assertEquals(OWN, behind(name, 47, 47, OWN)));
+        }
     }
 
     @Test
