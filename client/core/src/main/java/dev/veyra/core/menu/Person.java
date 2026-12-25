@@ -2,25 +2,37 @@
 package dev.veyra.core.menu;
 
 import com.mojang.authlib.GameProfile;
+import dev.veyra.core.modules.Module;
 import dev.veyra.core.ui.Canvas;
 import dev.veyra.core.ui.Colors;
 import dev.veyra.core.ui.Scene;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /** The player, standing at one side of the first screen and following the mouse. */
 public final class Person {
     /** Height of the game's model, in blocks. */
     private static final float MODEL = 2.125F;
+
+    /** Height of the player, in blocks. */
+    private static final float TALL = 1.9F;
 
     /** The buttons in the middle and some air at both sides. */
     private static final int BUTTONS = 100 + 16;
@@ -68,6 +80,73 @@ public final class Person {
                         Math.round((ground - tall) / scale),
                         x + half,
                         Math.round(ground / scale));
+    }
+
+    private static final RenderStateDataKey<Module> SHOWS = RenderStateDataKey.create(() -> "The module of a picture");
+
+    /** What the body that is being made will show. */
+    private static @Nullable Module making;
+
+    /** The module that a body is there to show, which it does even while it is off. */
+    public static @Nullable Module shows(EntityRenderState state) {
+        return making != null ? making : state.getData(SHOWS);
+    }
+
+    /**
+     * The player as they are in the world, with everything they wear, to show what a module does.
+     *
+     * @param part how much of the height it takes
+     */
+    public static void live(
+            Canvas canvas, int x, int y, int width, int height, float part, float turned, @Nullable Module module) {
+        live(canvas, x, y, width, height, part, turned, module, state -> {});
+    }
+
+    /** @param change what else is different about this body */
+    public static void live(
+            Canvas canvas,
+            int x,
+            int y,
+            int width,
+            int height,
+            float part,
+            float turned,
+            @Nullable Module module,
+            Consumer<EntityRenderState> change) {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            stand(canvas, x + width / 2, y + height * (0.5F + part / 2), height * part, turned);
+            return;
+        }
+        making = module;
+        EntityRenderState state =
+                minecraft.getEntityRenderDispatcher().getRenderer(player).createRenderState(player, 1);
+        making = null;
+        state.setData(SHOWS, module);
+        state.shadowPieces.clear();
+        state.outlineColor = 0;
+        state.nameTag = null;
+        state.scoreText = null;
+        if (state instanceof LivingEntityRenderState living) {
+            living.bodyRot = 180 + turned;
+            living.yRot = 0;
+            living.xRot = 0;
+            living.hasRedOverlay = false;
+        }
+        change.accept(state);
+        float scale = minecraft.getWindow().getGuiScale();
+        canvas.graphics()
+                .entity(
+                        state,
+                        height * part / TALL / scale,
+                        new Vector3f(0, TALL / 2, 0),
+                        new Quaternionf().rotateZ(Mth.PI).rotateX(0.10F),
+                        null,
+                        Math.round(x / scale),
+                        Math.round(y / scale),
+                        Math.round((x + width) / scale),
+                        Math.round((y + height) / scale));
     }
 
     /** `way` goes from 0, out of the screen, to 1. */

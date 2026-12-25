@@ -5,6 +5,8 @@ import com.mojang.blaze3d.platform.Window;
 import dev.veyra.core.VeyraClient;
 import dev.veyra.core.modules.Module;
 import dev.veyra.core.modules.Modules;
+import dev.veyra.core.option.Option;
+import dev.veyra.core.option.Picture;
 import dev.veyra.core.ui.Canvas;
 import dev.veyra.core.ui.Colors;
 import dev.veyra.core.ui.Icon;
@@ -12,6 +14,7 @@ import dev.veyra.core.ui.Label;
 import dev.veyra.core.ui.Motion;
 import dev.veyra.core.ui.Scale;
 import dev.veyra.core.ui.Type;
+import java.nio.file.Path;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -400,6 +403,20 @@ public final class ModulesScreen extends Screen {
             scrollTo = Math.clamp(scrollTo + pixels, 0, longest);
         }
         return true;
+    }
+
+    /** An image goes to the module that is open. */
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        if (details == null || files.isEmpty()) {
+            return;
+        }
+        for (Option option : details.module.options()) {
+            if (option instanceof Picture picture && picture.take(files.getFirst())) {
+                details.uses();
+                return;
+            }
+        }
     }
 
     @Override

@@ -32,6 +32,14 @@ public final class Choice extends Option {
         index = Math.clamp(which, 0, all.size() - 1);
     }
 
+    /** The one that shows what the player has brought, if there is one. */
+    public void own() {
+        int own = all.indexOf("own");
+        if (own >= 0) {
+            index = own;
+        }
+    }
+
     @Override
     public void reset() {
         index = 0;

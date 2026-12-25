@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.veyra.core.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.veyra.core.menu.Person;
 import dev.veyra.core.modules.Category;
 import dev.veyra.core.option.Choice;
 import dev.veyra.core.option.Level;
@@ -8,20 +10,24 @@ import dev.veyra.core.option.Tint;
 import dev.veyra.core.ui.Canvas;
 import dev.veyra.core.ui.Icon;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import org.joml.Vector3f;
 
 /** What the player leaves behind when moving. */
-public final class Trail extends Visual {
+public final class Trail extends Visual implements Stage {
     private static final int MOST = 160;
     private static final float APART = 0.12F;
     private static final float[] HEIGHTS = {0.75F, 1.15F, 0.75F};
+    private static final int COPIES_SHOWN = 3;
     /** How far each ribbon is from the middle of the body. */
     private static final float[] SIDES = {-0.34F, 0, 0.34F};
 
-    private final Choice shape = has(new Choice("trail", "ribbons", "stars"));
+    private final Choice shape = has(new Choice("trail", "ribbons", "stars", "copies"));
     private final Tint tint = has(new Tint(2));
     private final Level length = has(Level.percent("length"));
+    private final Copies copies = new Copies();
     private final Sparks sparks = new Sparks(Glow.Shape.SPARKLE, 0.25F);
     private final double[] x = new double[MOST];
     private final double[] y = new double[MOST];
@@ -42,6 +48,13 @@ public final class Trail extends Visual {
     @Override
     public void preview(Canvas canvas, int x, int y, int width, int height) {
         float now = Visuals.now();
+        if (shape.index() == 2) {
+            Person.live(canvas, x + width / 5, y, width, height, 0.82F, 100, null);
+            for (int i = 1; i <= COPIES_SHOWN; i++) {
+                Copies.show(canvas, x + width / 5 - i * width / 7, y, width, height, 1 - i * 0.26F, tint);
+            }
+            return;
+        }
         int parts = 28;
         boolean stars = shape.index() == 1;
         for (int line = 0; line < 3; line++) {
@@ -99,6 +112,7 @@ public final class Trail extends Visual {
     @Override
     void forget() {
         count = 0;
+        copies.clear();
         sparks.clear();
     }
 
@@ -127,6 +141,15 @@ public final class Trail extends Visual {
             ribbons(glow, view, px, py, pz, life);
         }
         sparks.draw(glow, view);
+    }
+
+    @Override
+    public void submit(PoseStack pose, SubmitNodeCollector to, CameraRenderState camera, View view) {
+        if (shape.index() == 2) {
+            copies.submit(pose, to, view, camera, tint, 0.75F * length.part());
+        } else {
+            copies.clear();
+        }
     }
 
     private void add(View view, double px, double py, double pz) {

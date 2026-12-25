@@ -3,10 +3,15 @@ package dev.veyra.core.modules;
 
 import com.google.gson.JsonElement;
 import dev.veyra.core.VeyraClient;
+import dev.veyra.core.body.Cape;
+import dev.veyra.core.body.Emotes;
+import dev.veyra.core.body.Looks;
+import dev.veyra.core.body.Walk;
 import dev.veyra.core.option.Option;
 import dev.veyra.core.ui.Canvas;
 import dev.veyra.core.visual.Blade;
 import dev.veyra.core.visual.Blur;
+import dev.veyra.core.visual.BodyLight;
 import dev.veyra.core.visual.Bright;
 import dev.veyra.core.visual.Clean;
 import dev.veyra.core.visual.Daytime;
@@ -17,16 +22,21 @@ import dev.veyra.core.visual.Halo;
 import dev.veyra.core.visual.HandEcho;
 import dev.veyra.core.visual.HandFire;
 import dev.veyra.core.visual.HandLight;
+import dev.veyra.core.visual.Hat;
 import dev.veyra.core.visual.Hits;
 import dev.veyra.core.visual.HurtTint;
 import dev.veyra.core.visual.Kills;
 import dev.veyra.core.visual.Mist;
 import dev.veyra.core.visual.Motes;
+import dev.veyra.core.visual.Orbit;
 import dev.veyra.core.visual.Outline;
+import dev.veyra.core.visual.Pet;
 import dev.veyra.core.visual.Rays;
 import dev.veyra.core.visual.Ripples;
 import dev.veyra.core.visual.Sky;
+import dev.veyra.core.visual.Target;
 import dev.veyra.core.visual.Tone;
+import dev.veyra.core.visual.Totem;
 import dev.veyra.core.visual.Trail;
 import dev.veyra.core.visual.Visuals;
 import dev.veyra.core.visual.Water;
@@ -75,6 +85,14 @@ public final class Modules {
     public static final Hits HITS = new Hits();
     public static final Kills KILLS = new Kills();
     public static final HurtTint HURT = new HurtTint();
+    public static final Walk GAIT = new Walk();
+    public static final Emotes EMOTES = new Emotes();
+    public static final Cape CAPE = new Cape();
+    public static final Looks LOOKS = new Looks();
+    public static final BodyLight BODY_LIGHT = new BodyLight();
+    public static final Hat HAT = new Hat();
+    public static final Target TARGET = new Target();
+    public static final Totem TOTEM = new Totem();
     private static final Effects EFFECTS = new Effects();
     private static final Crosshair CROSSHAIR = new Crosshair();
 
@@ -90,13 +108,23 @@ public final class Modules {
             TONE,
             BRIGHT,
             new Motes(),
+            BODY_LIGHT,
+            CAPE,
             new Wings(),
             new Halo(),
+            HAT,
             new Trail(),
             new Ripples(),
+            new Pet(),
+            new Orbit(),
+            EMOTES,
+            GAIT,
+            LOOKS,
             OUTLINE,
             HITS,
+            TARGET,
             KILLS,
+            TOTEM,
             HURT,
             HAND_LIGHT,
             HAND_FIRE,

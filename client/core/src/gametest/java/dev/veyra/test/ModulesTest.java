@@ -17,6 +17,9 @@ import net.minecraft.sounds.SoundSource;
 public final class ModulesTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (LooksTest.ONLY != null) {
+            return;
+        }
         TestInput input = context.getInput();
         input.resizeWindow(1920, 1080);
         context.runOnClient(client -> {

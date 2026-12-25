@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import net.minecraft.network.chat.Component;
 
 /** Something about a module that the player can choose. */
-public abstract sealed class Option permits Level, Choice, Toggle, Tint {
+public abstract sealed class Option permits Level, Choice, Toggle, Tint, Picture {
     private final String id;
 
     Option(String id) {

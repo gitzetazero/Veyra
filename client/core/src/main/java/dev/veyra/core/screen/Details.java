@@ -3,7 +3,9 @@ package dev.veyra.core.screen;
 
 import dev.veyra.core.modules.Module;
 import dev.veyra.core.modules.Modules;
+import dev.veyra.core.option.Choice;
 import dev.veyra.core.option.Option;
+import dev.veyra.core.option.Picture;
 import dev.veyra.core.ui.Canvas;
 import dev.veyra.core.ui.Colors;
 import dev.veyra.core.ui.Icon;
@@ -41,7 +43,9 @@ final class Details {
                 Icon.RESET,
                 16,
                 Component.translatable("veyra.modules.reset"),
-                () -> module.options().forEach(Option::reset));
+                () -> module.options().stream()
+                        .filter(option -> !(option instanceof Picture))
+                        .forEach(Option::reset));
         reset.setVisible(!module.options().isEmpty());
         knob = new Knob(
                 Component.translatable("veyra.modules.turn", module.name()),
@@ -77,6 +81,18 @@ final class Details {
             y += tall + Math.round(GAP * unit);
         }
         scroll = Math.clamp(scroll, 0, Math.max(0, y - top - high));
+    }
+
+    /** A new image is there to be seen, so the style that shows it is chosen. */
+    void uses() {
+        for (Option option : module.options()) {
+            if (option instanceof Choice choice) {
+                choice.own();
+            }
+        }
+        if (!module.on()) {
+            Modules.turn(module, true);
+        }
     }
 
     void scroll(int pixels) {

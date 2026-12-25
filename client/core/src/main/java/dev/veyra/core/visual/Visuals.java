@@ -31,11 +31,12 @@ public final class Visuals {
     private Visuals() {}
 
     /** Seconds since the game started. */
-    static float now() {
+    public static float now() {
         return (System.nanoTime() - START) / 1e9F;
     }
 
     public static void start() {
+        BodyLight.start();
         LevelRenderEvents.COLLECT_SUBMITS.register(Visuals::draw);
         LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> {
             if (!Modules.OUTLINE.on() || state.highContrast()) {
@@ -54,6 +55,9 @@ public final class Visuals {
             if (level.isClientSide() && player == Minecraft.getInstance().player) {
                 if (Modules.HITS.on()) {
                     Modules.HITS.hit(entity);
+                }
+                if (Modules.TARGET.on() && entity instanceof LivingEntity living) {
+                    Modules.TARGET.hit(living);
                 }
                 if (Modules.KILLS.on() && entity instanceof LivingEntity living) {
                     Modules.KILLS.hit(living);
@@ -88,6 +92,7 @@ public final class Visuals {
             for (Visual visual : shown) {
                 visual.tick(client, player);
             }
+            Modules.EMOTES.tick(client, player);
             if (Modules.GROUND.on()) {
                 Modules.GROUND.tick(client, player);
             }
@@ -119,6 +124,11 @@ public final class Visuals {
                 client.getDeltaTracker().getGameTimeDeltaPartialTick(false),
                 now,
                 step);
+        for (Visual visual : shown) {
+            if (visual instanceof Stage stage) {
+                stage.submit(context.poseStack(), context.submitNodeCollector(), camera, view);
+            }
+        }
         context.submitNodeCollector()
                 .submitCustomGeometry(context.poseStack(), Glow.WORLD, (pose, buffer) -> all(view, buffer));
     }

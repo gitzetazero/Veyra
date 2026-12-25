@@ -26,6 +26,9 @@ public final class VeyraClient implements ClientModInitializer {
 
     public static final KeyMapping ZOOM = new KeyMapping("key.veyra.zoom", InputConstants.KEY_C, KEYS);
 
+    /** While it is held, the dances are around the player. */
+    public static final KeyMapping EMOTES = new KeyMapping("key.veyra.emotes", InputConstants.KEY_B, KEYS);
+
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(ID, path);
     }
@@ -34,6 +37,7 @@ public final class VeyraClient implements ClientModInitializer {
     public void onInitializeClient() {
         KeyMappingHelper.registerKeyMapping(OPEN);
         KeyMappingHelper.registerKeyMapping(ZOOM);
+        KeyMappingHelper.registerKeyMapping(EMOTES);
         Modules.start(FabricLoader.getInstance().getConfigDir().resolve("veyra.json"));
         ClientTickEvents.END_CLIENT_TICK.register(VeyraClient::tick);
         if (FabricLoader.getInstance().isModLoaded("viafabricplus")) {

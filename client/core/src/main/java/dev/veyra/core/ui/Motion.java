@@ -27,6 +27,10 @@ public final class Motion {
         }
     }
 
+    public boolean on() {
+        return on;
+    }
+
     /** From 0 to 1, fast at first. */
     public float smooth() {
         float left = 1 - time();

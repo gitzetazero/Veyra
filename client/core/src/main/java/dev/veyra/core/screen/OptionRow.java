@@ -5,10 +5,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.veyra.core.option.Choice;
 import dev.veyra.core.option.Level;
 import dev.veyra.core.option.Option;
+import dev.veyra.core.option.Picture;
 import dev.veyra.core.option.Tint;
 import dev.veyra.core.option.Toggle;
 import dev.veyra.core.ui.Canvas;
 import dev.veyra.core.ui.Colors;
+import dev.veyra.core.ui.Icon;
 import dev.veyra.core.ui.Label;
 import dev.veyra.core.ui.Motion;
 import dev.veyra.core.ui.Type;
@@ -44,6 +46,7 @@ abstract sealed class OptionRow<T extends Option> extends Press {
             case Choice choice -> new Chips(choice);
             case Toggle toggle -> new Check(toggle);
             case Tint tint -> new Swatches(tint);
+            case Picture picture -> new Drop(picture);
         };
     }
 
@@ -217,6 +220,68 @@ abstract sealed class OptionRow<T extends Option> extends Press {
                 int color = Colors.mix(Colors.MUTED, Colors.BACKGROUND, lit);
                 canvas.text(label, x + (each - label.width(canvas.unit())) / 2, y + tall / 2, color);
             }
+        }
+    }
+
+    /** A place where the player lets go of an image. Pressing it opens the folder where it is kept. */
+    private static final class Drop extends OptionRow<Picture> {
+        private static final int PLACE = 58;
+
+        private final Label line = new Label(Type.DETAIL);
+        private final Motion over = new Motion(120, false);
+        private int seen = -1;
+        private boolean has;
+
+        Drop(Picture option) {
+            super(option);
+        }
+
+        @Override
+        int tall() {
+            return NAME + PLACE + 4;
+        }
+
+        @Override
+        Component now() {
+            return Component.translatable(option.has() ? "veyra.picture.has" : "veyra.picture.none");
+        }
+
+        @Override
+        void at(int x, int y, boolean first) {
+            if (first && has) {
+                option.reset();
+            }
+        }
+
+        @Override
+        void step(int way) {
+            at(0, 0, true);
+        }
+
+        @Override
+        void draw(Canvas canvas) {
+            if (seen != option.version()) {
+                seen = option.version();
+                has = option.has();
+            }
+            over.go(isHovered());
+            canvas.text(name, left, top + canvas.px(13), Colors.TEXT);
+            int y = top + canvas.px(NAME);
+            int tall = canvas.px(PLACE);
+            float light = over.smooth();
+            canvas.round(left, y, wide, tall, 7, Colors.mix(Colors.EDGE, Colors.OFF, light));
+            canvas.round(left + 1, y + 1, wide - 2, tall - 2, 7, Colors.ROW);
+            int side = canvas.px(18);
+            canvas.icon(
+                    has ? Icon.CHECK : Icon.IMAGE,
+                    left + (wide - side) / 2,
+                    y + canvas.px(11),
+                    Colors.mix(Colors.MUTED, Colors.TEXT, has ? 1 : light));
+            line.set(Component.translatable(
+                            has ? isHovered() ? "veyra.picture.away" : "veyra.picture.has" : "veyra.picture.none")
+                    .getString());
+            line.limit(wide - canvas.px(16));
+            canvas.text(line, left + (wide - line.width(canvas.unit())) / 2, y + canvas.px(42), Colors.MUTED);
         }
     }
 

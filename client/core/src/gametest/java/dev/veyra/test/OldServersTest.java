@@ -15,6 +15,9 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
 public final class OldServersTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (LooksTest.ONLY != null) {
+            return;
+        }
         TestInput input = context.getInput();
         context.waitForScreen(TitleScreen.class);
         try (OldServer server = new OldServer()) {
