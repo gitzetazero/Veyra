@@ -219,6 +219,37 @@ p + p {
   line-height: 1.2;
 }
 
+/* The client: its photos say more than its words. */
+.client-words {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 64px;
+}
+
+.client-words p:first-child {
+  margin-top: 0;
+}
+
+.client-photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 40px;
+}
+
+.client-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.client-photos img:first-child {
+  grid-column: 1 / -1;
+  border-radius: 14px;
+}
+
 .pair {
   display: grid;
   grid-template-columns: 440px 1fr;
@@ -393,6 +424,7 @@ footer p {
 
 @media (max-width: 960px) {
   .opening,
+  .client-words,
   .pair,
   .halves {
     grid-template-columns: 1fr;

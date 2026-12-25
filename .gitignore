@@ -37,3 +37,10 @@ apps/launcher/src-tauri/gen/
 
 # The VEYRA client, which the release puts inside the launcher
 apps/launcher/src-tauri/veyra.jar
+
+# Copied by .github/workflows/pages.yml
+site/assets/client/
+site/assets/block.svg
+site/assets/horizon.svg
+site/assets/icon.svg
+site/assets/banner.png
