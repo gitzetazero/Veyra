@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Puts everything a game needs in place.
 
-use std::path::Path;
-
 use crate::{
     error::{Error, Result},
     files::{self, Folders},
@@ -18,7 +16,6 @@ use crate::{
 pub fn prepare(
     http: &Http,
     folders: &Folders,
-    own_mod: Option<&Path>,
     game: &mut Game,
     thorough: bool,
     job: &Job,
@@ -89,7 +86,7 @@ pub fn prepare(
     }
     match game.source {
         Source::Official => {
-            game.provided = official::finish(&folder.join("mods"), own_mod, &game.provided)?;
+            game.provided = official::finish(&folder.join("mods"), &game.provided)?;
         }
         Source::Modrinth if !game.installed => {
             modrinth::unpack(&pack, &folder)?;

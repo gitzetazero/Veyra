@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     accounts::{Account, AccountKind, Accounts},
+    client,
     error::{Error, Result},
     files::{self, Folders},
     horizon::{self, Horizon},
@@ -179,8 +180,8 @@ pub struct Setup {
     pub root: PathBuf,
     /// VEYRA's id as a Microsoft application. It is public.
     pub client_id: &'static str,
-    /// The VEYRA mod that comes with the launcher, if this build has it.
-    pub own_mod: Option<PathBuf>,
+    /// The VEYRA client that the launcher carries inside, if this build has it.
+    pub client: Option<&'static [u8]>,
     /// Name of VEYRA in the system's password store.
     pub vault: &'static str,
 }
@@ -192,7 +193,7 @@ pub struct Launcher {
     folders: Folders,
     vault: Vault,
     client_id: &'static str,
-    own_mod: Option<PathBuf>,
+    client: Option<&'static [u8]>,
     notify: Notify,
     data: Mutex<Data>,
     /// Held while sign-ins are read and written, so that two games do not renew the same one.
@@ -275,7 +276,7 @@ impl Launcher {
             vault: Vault::new(root.join("sign-ins.bin"), setup.vault),
             folders: Folders::new(root),
             client_id: setup.client_id,
-            own_mod: setup.own_mod,
+            client: setup.client,
             notify: Box::new(notify),
             data: Mutex::new(Data {
                 state,
@@ -717,9 +718,8 @@ impl Launcher {
 
     /// Installs a game, and opens it if `then` says so.
     fn run(&self, id: &str, thorough: bool, then: Then, job: &Job) -> Result {
-        let own_mod = self.own_mod.as_deref();
         let version = self.prepare(id, job, |game| {
-            install::prepare(&self.http, &self.folders, own_mod, game, thorough, job)
+            install::prepare(&self.http, &self.folders, game, thorough, job)
         })?;
         match then {
             Then::Play(world) => self.play(id, &version, world.as_deref(), job),
@@ -835,7 +835,13 @@ impl Launcher {
         let State {
             settings, games, ..
         } = self.state();
+        let built = self.client.filter(|_| id == OFFICIAL_ID);
+        let built =
+            built.map(|c| client::build(&self.folders, &version.client_jar(&self.folders), c));
+        // It is deleted at the end, when the game has closed.
+        let built = built.transpose()?;
         let session = Session {
+            client: built.as_ref(),
             folder: &folder,
             player: &player,
             client_id: self.client_id,
@@ -1070,7 +1076,7 @@ mod tests {
         let setup = Setup {
             root: root.into(),
             client_id: "test",
-            own_mod: None,
+            client: None,
             vault: "veyra-test",
         };
         Launcher::new(setup, |_| {})
