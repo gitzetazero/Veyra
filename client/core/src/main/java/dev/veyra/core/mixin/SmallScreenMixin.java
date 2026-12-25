@@ -51,7 +51,7 @@ abstract class SmallScreenMixin extends Screen {
         int half = 0;
         veyra$gather();
         for (GuiEventListener child : children()) {
-            if (child instanceof AbstractWidget widget) {
+            if (child instanceof AbstractWidget widget && !veyra$guest(widget)) {
                 top = Math.min(top, widget.getY());
                 bottom = Math.max(bottom, widget.getY() + widget.getHeight());
                 half = Math.max(half, width / 2 - widget.getX());
@@ -60,13 +60,23 @@ abstract class SmallScreenMixin extends Screen {
         int high = veyra$TITLE + bottom - top + veyra$SIDE;
         int start = Math.max(0, (height - high) / 2);
         veyra$lower = start + veyra$TITLE - top;
+        half += veyra$SIDE;
         for (GuiEventListener child : children()) {
             if (child instanceof AbstractWidget widget) {
-                widget.setY(widget.getY() + veyra$lower);
+                if (veyra$guest(widget)) {
+                    widget.setPosition(width / 2 + half - widget.getWidth() - 6, start + 6);
+                } else {
+                    widget.setY(widget.getY() + veyra$lower);
+                }
             }
         }
-        half += veyra$SIDE;
         ((Framed) this).veyra$frame(new ScreenRectangle(width / 2 - half, start, 2 * half, high));
+    }
+
+    /** What others add in the corner of the screen, over everything of the game. */
+    @Unique
+    private boolean veyra$guest(AbstractWidget widget) {
+        return widget.getY() < veyra$GAP && widget.getX() > width / 2;
     }
 
     /** Takes out the big gaps that the game leaves between some buttons. */
@@ -75,13 +85,14 @@ abstract class SmallScreenMixin extends Screen {
         List<AbstractWidget> widgets = children().stream()
                 .filter(AbstractWidget.class::isInstance)
                 .map(AbstractWidget.class::cast)
+                .filter(widget -> !veyra$guest(widget))
                 .sorted(Comparator.comparingInt(AbstractWidget::getY))
                 .toList();
         int up = 0;
-        int end = Integer.MAX_VALUE;
+        int end = height;
         for (AbstractWidget widget : widgets) {
             int y = widget.getY();
-            up += Math.max(0, y - Math.max(0, end) - veyra$GAP);
+            up += Math.max(0, y - end - veyra$GAP);
             end = y + widget.getHeight();
             widget.setY(y - up);
         }

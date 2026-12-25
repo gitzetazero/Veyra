@@ -36,7 +36,7 @@ final class Armor extends HudModule {
     private List<Piece> worn = List.of();
 
     Armor() {
-        super("armor", Icon.ARMOR, new Place(true, true, 16, 16));
+        super("armor", Icon.ARMOR, Category.COMBAT, new Place(true, true, 16, 16));
     }
 
     @Override

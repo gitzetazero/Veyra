@@ -40,7 +40,7 @@ final class Keys extends HudModule {
     private final Motion jump = new Motion(90, false);
 
     Keys() {
-        super("keys", Icon.KEYS, new Place(false, false, 16, 92));
+        super("keys", Icon.KEYS, Category.COMBAT, new Place(false, false, 16, 92));
     }
 
     @Override

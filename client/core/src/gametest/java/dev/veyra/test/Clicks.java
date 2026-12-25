@@ -53,7 +53,7 @@ final class Clicks {
                                 || widget.getY() < frame.top()
                                 || widget.getX() + widget.getWidth() > frame.right()
                                 || widget.getY() + widget.getHeight() > frame.bottom()))
-                .map(widget -> widget.getMessage().getString() + " " + widget.getRectangle())
+                .map(widget -> widget.getMessage().getString() + " " + widget.getRectangle() + " of " + frame)
                 .collect(Collectors.joining(", "));
     }
 

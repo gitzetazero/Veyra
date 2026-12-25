@@ -37,7 +37,7 @@ final class Effects extends HudModule {
     private int nameWidth;
 
     Effects() {
-        super("effects", Icon.EFFECTS, new Place(true, false, 16, 16));
+        super("effects", Icon.EFFECTS, Category.INFO, new Place(true, false, 16, 16));
     }
 
     @Override

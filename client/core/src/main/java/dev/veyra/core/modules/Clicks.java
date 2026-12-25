@@ -16,7 +16,7 @@ public final class Clicks extends HudModule {
     private final Button right = new Button("veyra.clicks.right");
 
     Clicks() {
-        super("clicks", Icon.CLICKS, new Place(false, false, 16, 214));
+        super("clicks", Icon.CLICKS, Category.COMBAT, new Place(false, false, 16, 214));
     }
 
     public void left() {

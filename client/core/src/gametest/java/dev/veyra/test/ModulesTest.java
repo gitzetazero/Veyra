@@ -6,6 +6,7 @@ import dev.veyra.core.modules.HudModule;
 import dev.veyra.core.modules.Module;
 import dev.veyra.core.modules.Modules;
 import dev.veyra.core.screen.ModulesScreen;
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -41,8 +42,24 @@ public final class ModulesTest implements FabricClientGameTest {
             context.waitForScreen(ModulesScreen.class);
             context.waitTicks(10);
             context.takeScreenshot("1-all-off");
-            for (Module module : Modules.ALL) {
+            for (String place : List.of("Visuales", "Información", "Todos")) {
+                click(context, place);
+                context.waitTicks(10);
+                context.takeScreenshot("1-" + place);
+            }
+            for (Module module : List.of(Modules.SKY, Modules.KILLS)) {
+                click(context, "Buscar un módulo");
+                input.typeChars(module.name().getString());
+                context.waitTicks(4);
                 click(context, module.name().getString());
+                context.waitTicks(8);
+                context.takeScreenshot("details-" + module.id());
+                click(context, module.name().getString());
+                click(context, "Todos");
+                context.waitTicks(6);
+            }
+            for (Module module : Modules.ALL) {
+                turn(context, module);
             }
             check(on(context) == Modules.ALL.size(), "a click turns each one on");
             context.waitTicks(10);
@@ -104,6 +121,16 @@ public final class ModulesTest implements FabricClientGameTest {
     private static long on(ClientGameTestContext context) {
         return context.computeOnClient(
                 client -> Modules.ALL.stream().filter(Module::on).count());
+    }
+
+    /** Looks for it as a person would, since it may be out of sight. */
+    private static void turn(ClientGameTestContext context, Module module) {
+        click(context, "Buscar un módulo");
+        context.getInput().typeChars(module.name().getString());
+        context.waitTicks(5);
+        click(context, "Activar " + module.name().getString());
+        click(context, "Todos");
+        context.waitTicks(2);
     }
 
     private static void click(ClientGameTestContext context, String name) {

@@ -3,6 +3,7 @@ package dev.veyra.core.modules;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,22 +12,33 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 
-/** What the player has chosen, as it is kept in `config/veyra.json`. */
-record Settings(List<String> on, Map<String, Place> places) {
+/**
+ * What the player has chosen, as it is kept in `config/veyra.json`.
+ *
+ * @param options what was chosen for each module, by their names
+ */
+record Settings(
+        List<String> on, List<String> stars, Map<String, Place> places, Map<String, Map<String, JsonElement>> options) {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     Settings {
         on = on == null ? List.of() : on;
+        stars = stars == null ? List.of() : stars;
         places = places == null ? Map.of() : places;
+        options = options == null ? Map.of() : options;
+    }
+
+    private static Settings none() {
+        return new Settings(null, null, null, null);
     }
 
     static Settings read(Path file) throws IOException {
         if (!Files.exists(file)) {
-            return new Settings(null, null);
+            return none();
         }
         try {
             Settings settings = GSON.fromJson(Files.readString(file), Settings.class);
-            return settings == null ? new Settings(null, null) : settings;
+            return settings == null ? none() : settings;
         } catch (JsonParseException err) {
             throw new IOException(err);
         }

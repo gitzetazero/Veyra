@@ -23,7 +23,11 @@ final class Atlas {
     record Spot(int x, int y, int size) {}
 
     private final Map<Integer, Spot> discs = new HashMap<>();
+    /** The corners that a picture has to lose to look round. */
+    private static final int NOTCH = 8;
+
     private final Map<Icon, Spot> icons = new EnumMap<>(Icon.class);
+    private final Spot notch;
     private final TextureResources texture;
 
     Atlas(float unit) {
@@ -35,6 +39,9 @@ final class Atlas {
             discs.put(mask.size() / 2, spot);
             placed.put(spot, mask);
         }
+        Mask corners = Mask.disc(Math.round(NOTCH * unit)).opposite();
+        notch = shelf.place(corners.size());
+        placed.put(notch, corners);
         for (Icon icon : Icon.values()) {
             Mask mask = icon.draw(unit);
             Spot spot = shelf.place(mask.size());
@@ -54,6 +61,10 @@ final class Atlas {
             throw new IllegalArgumentException("No corners of " + radius + " pixels");
         }
         return spot;
+    }
+
+    Spot notch() {
+        return notch;
     }
 
     Spot icon(Icon icon) {

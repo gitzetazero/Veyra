@@ -60,6 +60,20 @@ public final class Canvas {
         alpha = visible;
     }
 
+    /** Makes everything drawn from now on this much fainter than it already was. */
+    public void faint(float part) {
+        alpha *= part;
+    }
+
+    public GuiGraphicsExtractor graphics() {
+        return graphics;
+    }
+
+    /** How this colour is now, with everything that makes it fainter. */
+    public int seen(int color) {
+        return faded(color);
+    }
+
     public void rect(int x, int y, int width, int height, int color) {
         graphics.fill(x, y, x + width, y + height, faded(color));
     }
@@ -82,6 +96,43 @@ public final class Canvas {
             graphics.fill(x, y + r, x + r, bottom, tint);
             graphics.fill(right, y + r, x + width, bottom, tint);
         }
+    }
+
+    /** From one colour at the top to another at the bottom. */
+    public void rect(int x, int y, int width, int height, int above, int below) {
+        graphics.fillGradient(x, y, x + width, y + height, faded(above), faded(below));
+    }
+
+    /** With round corners and from one colour at the top to another at the bottom. */
+    public void round(int x, int y, int width, int height, int radius, int above, int below) {
+        int r = px(radius);
+        Atlas.Spot disc = atlas.disc(r);
+        int first = faded(above);
+        int last = faded(below);
+        int right = x + width - r;
+        int bottom = y + height - r;
+        corner(disc, x, y, 0, 0, r, first);
+        corner(disc, right, y, r, 0, r, first);
+        corner(disc, x, bottom, 0, r, r, last);
+        corner(disc, right, bottom, r, r, r, last);
+        if (width > 2 * r) {
+            graphics.fill(x + r, y, right, y + r, first);
+            graphics.fill(x + r, bottom, right, y + height, last);
+        }
+        if (height > 2 * r) {
+            graphics.fillGradient(x, y + r, x + width, bottom, first, last);
+        }
+    }
+
+    /** Covers the corners of a picture so that they look round. */
+    public void notches(int x, int y, int width, int height, int color) {
+        Atlas.Spot notch = atlas.notch();
+        int r = notch.size() / 2;
+        int tint = faded(color);
+        corner(notch, x, y, 0, 0, r, tint);
+        corner(notch, x + width - r, y, r, 0, r, tint);
+        corner(notch, x, y + height - r, 0, r, r, tint);
+        corner(notch, x + width - r, y + height - r, r, r, r, tint);
     }
 
     public void icon(Icon icon, int x, int y, int color) {

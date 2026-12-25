@@ -20,6 +20,7 @@ public final class Label {
     private FormattedCharSequence line = FormattedCharSequence.EMPTY;
     private float unit;
     private int width;
+    private int limit = Integer.MAX_VALUE;
     /** For languages that VEYRA's font does not have: how much larger the game's font is drawn, or 0. */
     private int larger;
 
@@ -35,6 +36,14 @@ public final class Label {
     public void set(String next) {
         if (!next.equals(text)) {
             text = next;
+            unit = 0;
+        }
+    }
+
+    /** The most that it can take, in pixels. What does not fit is cut. */
+    public void limit(int pixels) {
+        if (pixels != limit) {
+            limit = pixels;
             unit = 0;
         }
     }
@@ -67,7 +76,16 @@ public final class Label {
         Style style =
                 own ? Style.EMPTY.withFont(new FontDescription.Resource(VeyraClient.id(type.font(unit)))) : Style.EMPTY;
         larger = own ? 0 : Math.max(1, Math.round(type.pixels(unit) * 0.7F / GAME_CAPITALS));
-        line = Component.literal(text).setStyle(style).getVisualOrderText();
+        String shown = text;
+        measure(shown, style);
+        while (width > limit && shown.length() > 1) {
+            shown = shown.substring(0, shown.length() - 1);
+            measure(shown.stripTrailing() + "…", style);
+        }
+    }
+
+    private void measure(String shown, Style style) {
+        line = Component.literal(shown).setStyle(style).getVisualOrderText();
         width = Minecraft.getInstance().font.width(line) * Math.max(1, larger);
     }
 

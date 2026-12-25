@@ -20,6 +20,15 @@ record Mask(int size, float[] cover) {
         return new Mask(size, cover);
     }
 
+    /** What this one leaves uncovered. */
+    Mask opposite() {
+        float[] rest = new float[cover.length];
+        for (int i = 0; i < rest.length; i++) {
+            rest[i] = 1 - cover[i];
+        }
+        return new Mask(size, rest);
+    }
+
     /** Lines with round ends. `scale` is the pixels that one unit of the drawing takes. */
     static Mask lines(int size, List<List<float[]>> lines, float width, float scale) {
         float[] cover = new float[size * size];

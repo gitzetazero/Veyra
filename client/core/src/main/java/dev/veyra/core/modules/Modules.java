@@ -1,11 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.veyra.core.modules;
 
+import com.google.gson.JsonElement;
 import dev.veyra.core.VeyraClient;
+import dev.veyra.core.option.Option;
 import dev.veyra.core.ui.Canvas;
+import dev.veyra.core.visual.Blade;
+import dev.veyra.core.visual.Blur;
+import dev.veyra.core.visual.Bright;
+import dev.veyra.core.visual.Clean;
+import dev.veyra.core.visual.Daytime;
+import dev.veyra.core.visual.Focus;
+import dev.veyra.core.visual.Grade;
+import dev.veyra.core.visual.Ground;
+import dev.veyra.core.visual.Halo;
+import dev.veyra.core.visual.HandEcho;
+import dev.veyra.core.visual.HandFire;
+import dev.veyra.core.visual.HandLight;
+import dev.veyra.core.visual.Hits;
+import dev.veyra.core.visual.HurtTint;
+import dev.veyra.core.visual.Kills;
+import dev.veyra.core.visual.Mist;
+import dev.veyra.core.visual.Motes;
+import dev.veyra.core.visual.Outline;
+import dev.veyra.core.visual.Rays;
+import dev.veyra.core.visual.Ripples;
+import dev.veyra.core.visual.Sky;
+import dev.veyra.core.visual.Tone;
+import dev.veyra.core.visual.Trail;
+import dev.veyra.core.visual.Visuals;
+import dev.veyra.core.visual.Water;
+import dev.veyra.core.visual.Weather;
+import dev.veyra.core.visual.Wings;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -17,10 +49,77 @@ import net.minecraft.client.player.LocalPlayer;
 public final class Modules {
     public static final Clicks CLICKS = new Clicks();
     public static final Zoom ZOOM = new Zoom();
+    public static final Hand HAND = new Hand();
+    public static final Sky SKY = new Sky();
+    public static final Daytime DAYTIME = new Daytime();
+    public static final Ground GROUND = new Ground();
+    public static final Water WATER = new Water();
+    public static final Weather WEATHER = new Weather();
+    public static final Mist MIST = new Mist();
+    public static final Bright BRIGHT = new Bright();
+    public static final Tone TONE = new Tone();
+    public static final Rays RAYS = new Rays();
+    public static final HandLight HAND_LIGHT = new HandLight();
+    public static final HandFire HAND_FIRE = new HandFire();
+    public static final HandEcho HAND_ECHO = new HandEcho();
+    public static final Blade BLADE = new Blade();
+    public static final Grade GRADE = new Grade();
+    public static final Blur BLUR = new Blur();
+    public static final Focus FOCUS = new Focus();
+    public static final Clean CLEAN = new Clean();
+    public static final Swing SWING = new Swing();
+    public static final OldBlock OLD_BLOCK = new OldBlock();
+    public static final Sight SIGHT = new Sight();
+    public static final Follow FOLLOW = new Follow();
+    public static final Outline OUTLINE = new Outline();
+    public static final Hits HITS = new Hits();
+    public static final Kills KILLS = new Kills();
+    public static final HurtTint HURT = new HurtTint();
     private static final Effects EFFECTS = new Effects();
+    private static final Crosshair CROSSHAIR = new Crosshair();
 
-    public static final List<Module> ALL =
-            List.of(new Fps(), new Coords(), new Ping(), new Keys(), CLICKS, new Armor(), EFFECTS, ZOOM);
+    /** In the order in which the menu shows them. */
+    public static final List<Module> ALL = List.of(
+            SKY,
+            DAYTIME,
+            WEATHER,
+            GROUND,
+            WATER,
+            RAYS,
+            MIST,
+            TONE,
+            BRIGHT,
+            new Motes(),
+            new Wings(),
+            new Halo(),
+            new Trail(),
+            new Ripples(),
+            OUTLINE,
+            HITS,
+            KILLS,
+            HURT,
+            HAND_LIGHT,
+            HAND_FIRE,
+            HAND_ECHO,
+            BLADE,
+            SWING,
+            OLD_BLOCK,
+            HAND,
+            GRADE,
+            BLUR,
+            FOCUS,
+            CLEAN,
+            CROSSHAIR,
+            CLICKS,
+            new Keys(),
+            new Armor(),
+            new Fps(),
+            new Ping(),
+            new Coords(),
+            EFFECTS,
+            ZOOM,
+            SIGHT,
+            FOLLOW);
 
     /** The ones that are on and show something. Only these take any work. */
     private static List<HudModule> shown = List.of();
@@ -36,6 +135,14 @@ public final class Modules {
             Settings saved = Settings.read(file);
             for (Module module : ALL) {
                 module.turn(saved.on().contains(module.id()));
+                module.star(saved.stars().contains(module.id()));
+                Map<String, JsonElement> chosen = saved.options().getOrDefault(module.id(), Map.of());
+                for (Option option : module.options()) {
+                    JsonElement value = chosen.get(option.id());
+                    if (value != null) {
+                        option.load(value);
+                    }
+                }
                 if (module instanceof HudModule hud) {
                     hud.place(saved.places().get(module.id()));
                 }
@@ -45,6 +152,17 @@ public final class Modules {
         }
         list();
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, VeyraClient.id("modules"), Modules::draw);
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, game -> graphics -> {
+            Minecraft client = Minecraft.getInstance();
+            if (!CROSSHAIR.on() || client.player == null) {
+                game.extractRenderState(graphics);
+                return;
+            }
+            Canvas canvas = Canvas.begin(graphics);
+            CROSSHAIR.draw(client, client.player, canvas);
+            canvas.end();
+        });
+        Visuals.start();
         // The game's own icons would be behind VEYRA's list of effects.
         HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, game -> graphics -> {
             if (!EFFECTS.on()) {
@@ -60,17 +178,30 @@ public final class Modules {
 
     public static void save() {
         try {
-            List<String> on = ALL.stream().filter(Module::on).map(Module::id).toList();
+            Map<String, Map<String, JsonElement>> options = new TreeMap<>();
+            for (Module module : ALL) {
+                Map<String, JsonElement> chosen = new TreeMap<>();
+                module.options().forEach(option -> chosen.put(option.id(), option.save()));
+                if (!chosen.isEmpty()) {
+                    options.put(module.id(), chosen);
+                }
+            }
             new Settings(
-                            on,
+                            names(Module::on),
+                            names(Module::star),
                             ALL.stream()
                                     .filter(HudModule.class::isInstance)
                                     .map(HudModule.class::cast)
-                                    .collect(Collectors.toMap(Module::id, HudModule::place)))
+                                    .collect(Collectors.toMap(Module::id, HudModule::place)),
+                            options)
                     .write(file);
         } catch (IOException err) {
             VeyraClient.LOG.warn("The modules' settings could not be saved", err);
         }
+    }
+
+    private static List<String> names(Predicate<Module> which) {
+        return ALL.stream().filter(which).map(Module::id).toList();
     }
 
     public static List<HudModule> shown() {
@@ -87,6 +218,12 @@ public final class Modules {
     }
 
     public static void tick(Minecraft client) {
+        Visuals.tick(client);
+        look(client);
+    }
+
+    /** Lets the ones that say something look at what has changed. */
+    private static void look(Minecraft client) {
         LocalPlayer player = client.player;
         if (player != null) {
             for (HudModule module : shown) {
@@ -103,8 +240,9 @@ public final class Modules {
                 .toList();
         Minecraft client = Minecraft.getInstance();
         if (client != null) {
-            tick(client);
+            look(client);
         }
+        Visuals.list();
     }
 
     private static void draw(GuiGraphicsExtractor graphics) {

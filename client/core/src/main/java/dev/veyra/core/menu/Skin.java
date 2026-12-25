@@ -176,6 +176,15 @@ public final class Skin {
         return before;
     }
 
+    /** The same, for the screen that is about to be drawn. */
+    public static @Nullable Screen draw(Screen next) {
+        Screen before = enter(next);
+        if (screen != null) {
+            Opening.menu(next);
+        }
+        return before;
+    }
+
     public static void leave(@Nullable Screen before) {
         screen = before;
     }
@@ -331,7 +340,8 @@ public final class Skin {
 
     /** Makes the game behind a menu darker and draws the menu's window, if it has one. */
     public static void backdrop(GuiGraphicsExtractor graphics, Screen which) {
-        graphics.fill(0, 0, which.width, which.height, Colors.DIM);
+        int dark = Math.round((Colors.DIM >>> 24) * Opening.dark()) << 24 | Colors.DIM & 0xFFFFFF;
+        graphics.fill(0, 0, which.width, which.height, dark);
         ScreenRectangle frame = BOXED.stream().anyMatch(type -> type.isInstance(which))
                 ? around(which)
                 : ((Framed) which).veyra$frame();
@@ -339,11 +349,14 @@ public final class Skin {
             return;
         }
         int scale = Minecraft.getInstance().getWindow().getGuiScale();
+        Opening.Shape shape = Opening.shape(frame);
         Canvas canvas = Canvas.begin(graphics);
-        int left = frame.left() * scale;
-        int top = frame.top() * scale;
-        panel(canvas, left, top, frame.width() * scale, frame.height() * scale);
+        int left = Math.round(shape.left() * scale);
+        int top = Math.round(shape.top() * scale);
+        canvas.fade(Opening.solid());
+        panel(canvas, left, top, Math.round(shape.width() * scale), Math.round(shape.height() * scale));
         if (which instanceof PauseScreen) {
+            canvas.fade(Opening.way());
             int side = canvas.px(20);
             int x = left + 11 * scale;
             int y = top + 15 * scale - side / 2;

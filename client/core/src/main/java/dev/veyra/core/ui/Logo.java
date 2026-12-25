@@ -3,7 +3,6 @@ package dev.veyra.core.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.veyra.core.VeyraClient;
-import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
@@ -34,13 +33,27 @@ public final class Logo {
                     + "25.5L105.64 25.5z"
                     + "M112.07 18.43L117.16 18.43L114.61 11.9L112.07 18.43z";
 
+    /** Where the mark ends, and where each letter does. */
+    private static final float MARK_END = 33;
+
+    private static final float[] LETTERS = {37, 57.9F, 71.4F, 89.4F, 105.2F, 124};
+    /** Milliseconds that each part takes. */
+    private static final int FOLDS = 900;
+
+    private static final int NAME_AFTER = 380;
+    private static final int EACH_LETTER = 75;
+    private static final int LETTER = 620;
+
     private static TextureResources texture;
     private static int size;
 
     private Logo() {}
 
-    /** Draws it around a point. Everything is in units of the game's interface. */
-    public static void draw(GuiGraphicsExtractor graphics, int middleX, int middleY, int height, float visible) {
+    /**
+     * Draws it around a point, in units of the game's interface. It is put together during the first moments: the two
+     * folds of the mark come from the sides and then the letters rise.
+     */
+    public static void draw(GuiGraphicsExtractor graphics, int middleX, int middleY, int height, long millis) {
         int scale = Minecraft.getInstance().getWindow().getGuiScale();
         int high = height * scale;
         int wide = Math.round(high * WIDE / HIGH);
@@ -49,30 +62,64 @@ public final class Logo {
         }
         graphics.pose().pushMatrix();
         graphics.pose().scale(1F / scale);
-        int color = Math.round(visible * 255) << 24 | Colors.TEXT & 0xFFFFFF;
-        int x = middleX * scale - wide / 2;
-        int y = middleY * scale - high / 2;
-        graphics.blit(GuiPipeline.TEXTURED, ID, x, y, 0, 0, wide, high, wide, high, color);
+        graphics.pose().translate(middleX * scale - wide / 2, middleY * scale - high / 2);
+        float one = high / HIGH;
+        float folds = Motion.ease(millis / (float) FOLDS);
+        float away = (1 - folds) * 30 * one;
+        piece(graphics, 0, MARK_END, 0, -away, 0, folds, one);
+        piece(graphics, 0, MARK_END, high, away, 0, folds, one);
+        for (int i = 1; i < LETTERS.length; i++) {
+            float up = Motion.ease((millis - NAME_AFTER - i * EACH_LETTER) / (float) LETTER);
+            piece(graphics, LETTERS[i - 1], LETTERS[i], 0, 0, (1 - up) * 9 * one, up, one);
+        }
         graphics.pose().popMatrix();
+    }
+
+    private static void piece(
+            GuiGraphicsExtractor graphics, float from, float to, int row, float x, float y, float visible, float one) {
+        if (visible <= 0) {
+            return;
+        }
+        int all = Math.round(size * WIDE / HIGH);
+        int left = Math.round(from * one);
+        int wide = Math.min(Math.round(to * one), all) - left;
+        int color = Math.round(visible * 255) << 24 | Colors.TEXT & 0xFFFFFF;
+        graphics.blit(
+                GuiPipeline.TEXTURED,
+                ID,
+                left + Math.round(x),
+                Math.round(y),
+                left,
+                row,
+                wide,
+                size,
+                all,
+                2 * size,
+                color);
     }
 
     private static void make(int wide, int high) {
         float scale = high / HIGH;
         float[] cover = new float[wide * high];
-        List<List<float[]>> solid = Path.parse(LEFT + NAME);
-        Mask.fill(cover, wide, solid, scale, 1);
-        Mask.fill(cover, wide, Path.parse(RIGHT), scale, 0.5F);
+        Mask.fill(cover, wide, Path.parse(LEFT + NAME), scale, 1);
+        float[] fold = new float[wide * high];
+        Mask.fill(fold, wide, Path.parse(RIGHT), scale, 0.5F);
         if (texture != null) {
             Minecraft.getInstance().getTextureManager().release(ID);
             texture.close();
         }
-        try (NativeImage image = new NativeImage(wide, high, true)) {
+        try (NativeImage image = new NativeImage(wide, 2 * high, true)) {
             for (int i = 0; i < cover.length; i++) {
-                image.setPixel(i % wide, i / wide, Math.round(Math.min(1, cover[i]) * 255) << 24 | 0xFFFFFF);
+                image.setPixel(i % wide, i / wide, white(cover[i]));
+                image.setPixel(i % wide, high + i / wide, white(fold[i]));
             }
             texture = TextureResources.from2dImage(ID::toString, image);
         }
         Minecraft.getInstance().getTextureManager().registerProvider(ID, new ExternalTextureProvider(texture));
         size = high;
+    }
+
+    private static int white(float cover) {
+        return Math.round(Math.min(1, cover) * 255) << 24 | 0xFFFFFF;
     }
 }

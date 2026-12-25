@@ -13,7 +13,7 @@ final class Ping extends HudModule {
     private int last = -1;
 
     Ping() {
-        super("ping", Icon.PING, new Place(false, false, 124, 16));
+        super("ping", Icon.PING, Category.INFO, new Place(false, false, 124, 16));
         reading.detail("ms");
     }
 

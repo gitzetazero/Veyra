@@ -40,6 +40,12 @@ public final class Motion {
         return on ? moved : 1 - moved;
     }
 
+    /** Fast at first, for a time that may be out of 0 to 1. */
+    public static float ease(float time) {
+        float left = 1 - Math.clamp(time, 0, 1);
+        return 1 - left * left * left;
+    }
+
     static float spring(float time) {
         for (int i = 2; i < SPRING.length; i += 2) {
             if (time <= SPRING[i]) {

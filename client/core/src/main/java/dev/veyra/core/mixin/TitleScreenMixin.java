@@ -3,15 +3,16 @@ package dev.veyra.core.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.authlib.GameProfile;
+import dev.veyra.core.menu.Opening;
+import dev.veyra.core.menu.Person;
 import dev.veyra.core.menu.Quiet;
-import dev.veyra.core.ui.Colors;
 import dev.veyra.core.ui.Logo;
+import dev.veyra.core.ui.Motion;
+import dev.veyra.core.ui.Scene;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.LogoRenderer;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.components.SplashRenderer;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -19,7 +20,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -37,10 +38,17 @@ abstract class TitleScreenMixin extends Screen {
     private static final int veyra$LOGO = 34;
 
     @Unique
-    private static final int veyra$FACE = 14;
+    private @Nullable Person veyra$person;
+
+    /** When this screen was seen, and whether it was the first time that the game showed it. */
+    @Unique
+    private long veyra$since;
 
     @Unique
-    private @Nullable ResolvableProfile veyra$player;
+    private boolean veyra$first;
+
+    @Unique
+    private long veyra$millis;
 
     private TitleScreenMixin(Component title) {
         super(title);
@@ -49,8 +57,9 @@ abstract class TitleScreenMixin extends Screen {
     /** Options and quit come right after the ways to play, and the small buttons are last. */
     @Inject(method = "init", at = @At("RETURN"))
     private void veyra$arrange(CallbackInfo info) {
-        GameProfile profile = minecraft.getGameProfile();
-        veyra$player = ResolvableProfile.createResolved(profile);
+        if (veyra$person == null) {
+            veyra$person = new Person(minecraft);
+        }
         for (GuiEventListener child : children()) {
             if (!(child instanceof AbstractWidget widget) || !(child instanceof Quiet quiet)) {
                 continue;
@@ -64,16 +73,48 @@ abstract class TitleScreenMixin extends Screen {
         }
     }
 
-    @Inject(
+    /** The buttons arrive one after another, and the player rises beside them. */
+    @WrapOperation(
             method = "extractRenderState",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/screens/TitleScreen;extractPanorama(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
-                            shift = At.Shift.AFTER))
-    private void veyra$dim(GuiGraphicsExtractor graphics, CallbackInfo info) {
-        graphics.fill(0, 0, width, height, Colors.DIM);
+                                    "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void veyra$arrive(TitleScreen screen, GuiGraphicsExtractor graphics, Operation<Void> draw) {
+        long now = Util.getMillis();
+        if (veyra$since == 0) {
+            veyra$since = now;
+            veyra$first = Scene.since() < 300;
+        }
+        // Behind the game's loading screen nothing has started yet.
+        long millis = Scene.since() == 0 ? 0 : now - veyra$since;
+        if (Scene.since() == 0) {
+            veyra$since = 0;
+        }
+        veyra$millis = veyra$first || Scene.since() == 0 ? millis : millis + 60_000;
+        float person = Motion.ease((millis - (veyra$first ? 700 : 0)) / (veyra$first ? 1300F : 450F));
+        if (veyra$person != null && person > 0) {
+            veyra$person.draw(graphics, width, height, person);
+        }
+        int place = 0;
+        for (GuiEventListener child : children()) {
+            if (!(child instanceof AbstractWidget widget)) {
+                continue;
+            }
+            long start = veyra$first ? 1000 + place * 80L : place * 22L;
+            float in = Motion.ease((millis - start) / (veyra$first ? 560F : 260F));
+            place++;
+            widget.setAlpha(1);
+            if (in > 0) {
+                Opening.part(graphics, in, (1 - in) * 14, () -> widget.extractRenderState(graphics));
+            }
+        }
+    }
+
+    @Inject(method = "added", at = @At("HEAD"))
+    private void veyra$again(CallbackInfo info) {
+        veyra$since = 0;
     }
 
     @WrapOperation(
@@ -86,13 +127,7 @@ abstract class TitleScreenMixin extends Screen {
     private void veyra$logo(
             LogoRenderer logo, GuiGraphicsExtractor graphics, int wide, float visible, Operation<Void> draw) {
         int buttons = height / 4 + 48;
-        Logo.draw(graphics, width / 2, buttons / 2 + 6, veyra$LOGO, visible);
-        String name = minecraft.getUser().getName();
-        int right = width - 10 - veyra$FACE;
-        if (veyra$player != null && visible == 1) {
-            PlayerFaceExtractor.extractRenderState(graphics, veyra$player, right, 9, veyra$FACE);
-            graphics.text(font, name, right - 5 - font.width(name), 12, Colors.TEXT);
-        }
+        Logo.draw(graphics, width / 2, buttons / 2 + 6, veyra$LOGO, veyra$millis - 250);
     }
 
     /** VEYRA's logo goes without the yellow joke. */

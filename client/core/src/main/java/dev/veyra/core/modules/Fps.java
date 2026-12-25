@@ -11,7 +11,7 @@ final class Fps extends HudModule {
     private int last = -1;
 
     Fps() {
-        super("fps", Icon.FPS, new Place(false, false, 16, 16));
+        super("fps", Icon.FPS, Category.INFO, new Place(false, false, 16, 16));
         reading.detail("FPS");
     }
 

@@ -22,8 +22,8 @@ public abstract class HudModule extends Module {
     private int width;
     private int height;
 
-    HudModule(String id, Icon icon, Place first) {
-        super(id, icon);
+    HudModule(String id, Icon icon, Category category, Place first) {
+        super(id, icon, category);
         this.first = first;
         this.place = first;
     }
@@ -57,6 +57,26 @@ public abstract class HudModule extends Module {
         x = Math.round(place.left(width / unit, window.getWidth() / unit) * unit);
         y = Math.round(place.top(height / unit, window.getHeight() / unit) * unit);
         draw(canvas, x, y);
+    }
+
+    @Override
+    public final void preview(Canvas canvas, int left, int top, int wide, int high) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        if (player == null) {
+            super.preview(canvas, left, top, wide, high);
+            return;
+        }
+        boolean before = Modules.moving();
+        Modules.moving(true);
+        if (!on()) {
+            tick(client, player);
+        }
+        measure(client, player, canvas);
+        x = left + (wide - width) / 2;
+        y = top + (high - height) / 2;
+        draw(canvas, x, y);
+        Modules.moving(before);
     }
 
     final void chip(Canvas canvas) {

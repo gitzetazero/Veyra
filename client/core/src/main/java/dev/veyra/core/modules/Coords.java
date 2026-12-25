@@ -15,7 +15,7 @@ final class Coords extends HudModule {
     private Direction lastDirection;
 
     Coords() {
-        super("coords", Icon.COORDS, new Place(false, false, 16, 54));
+        super("coords", Icon.COORDS, Category.INFO, new Place(false, false, 16, 54));
     }
 
     @Override
