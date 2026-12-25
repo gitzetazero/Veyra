@@ -40,5 +40,11 @@
     "file": "ImmediatelyFast-Fabric-1.18.1+26.4.1.jar",
     "sha512": "8de058548547338b3a6f5ca79c2c7bb342df4397d370ec54208c9a43847200ba41bef22cba91cc1fbfc0f26b66ca201c3822442da1c6535a8bb13b5f8c978b6c",
     "size": 105395
+  },
+  {
+    "url": "https://cdn.modrinth.com/data/rIC2XJV4/versions/LtfhykQz/ViaFabricPlus-5.2.2.jar",
+    "file": "ViaFabricPlus-5.2.2.jar",
+    "sha512": "b29d37891025c0aa7541efb594ffa6152805361d29a12442cf943effab5a5de900f53d1d70a515e5d8bce5c32d70e8a687d4307a0b5df0fa68807f89225b03fe",
+    "size": 10585097
   }
 ]

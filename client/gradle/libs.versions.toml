@@ -3,6 +3,7 @@
 minecraft = "26.4.1"
 fabric-loader = "0.20.1"
 fabric-api = "0.170.1+26.4.1"
+viafabricplus = "5.2.2"
 fabric-loom = "1.20.2"
 spotless = "8.11.0"
 palantir-java-format = "2.103.0"
@@ -12,6 +13,8 @@ junit = "6.1.3"
 minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
 fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
 fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
+viafabricplus = { module = "com.viaversion:viafabricplus", version.ref = "viafabricplus" }
+viafabricplus-api = { module = "com.viaversion:viafabricplus-api", version.ref = "viafabricplus" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }

@@ -7,10 +7,23 @@ plugins {
 
 base { archivesName = "veyra" }
 
+repositories {
+    maven("https://repo.viaversion.com") {
+        name = "ViaVersion"
+        content {
+            includeGroupAndSubgroups("com.viaversion")
+            includeGroup("net.raphimc")
+            includeGroupAndSubgroups("net.lenni0451")
+        }
+    }
+}
+
 dependencies {
     minecraft(libs.minecraft)
     implementation(libs.fabric.loader)
     implementation(libs.fabric.api)
+    // The launcher installs it next to VEYRA. The player can turn it off.
+    compileOnly(libs.viafabricplus.api)
 }
 
 fabricApi {
@@ -22,6 +35,8 @@ fabricApi {
         eula = false
     }
 }
+
+dependencies { "gametestRuntimeOnly"(libs.viafabricplus) }
 
 // Without this the title's music would start before the test can turn it off.
 tasks.named("deleteGameTestRunDir") {

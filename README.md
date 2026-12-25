@@ -11,7 +11,7 @@
 
 ## What you can play
 
-- **VEYRA**, the official version: Minecraft 26.4.1 with Fabric and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). It is installed by itself the first time you open Veyra.
+- **VEYRA**, the official version: Minecraft 26.4.1 with Fabric and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). It joins servers of older versions too, and plays there as they did: on a 1.8 server you hit without waiting (thanks to ViaFabricPlus). It is installed by itself the first time you open Veyra.
 - **Minecraft** on its own, from 1.7.10 to the newest version.
 - **Modpacks from Modrinth**: search, paste a link or open a `.mrpack` file. Fabric, Quilt, Forge and NeoForge.
 - **[Horizon](https://playhorizon.dev)**, Minecraft rewritten in Rust by the Horizon Team. It is not installed unless you want it.

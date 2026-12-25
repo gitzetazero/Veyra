@@ -36,6 +36,9 @@ public final class VeyraClient implements ClientModInitializer {
         KeyMappingHelper.registerKeyMapping(ZOOM);
         Modules.start(FabricLoader.getInstance().getConfigDir().resolve("veyra.json"));
         ClientTickEvents.END_CLIENT_TICK.register(VeyraClient::tick);
+        if (FabricLoader.getInstance().isModLoaded("viafabricplus")) {
+            ClientLifecycleEvents.CLIENT_STARTED.register(client -> OldServers.start());
+        }
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Modules.save());
         String version = FabricLoader.getInstance()
                 .getModContainer(ID)
