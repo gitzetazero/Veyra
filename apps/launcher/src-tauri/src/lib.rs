@@ -7,7 +7,9 @@ mod update;
 
 use std::{collections::HashMap, sync::Arc};
 
-use tauri::{AppHandle, Emitter, Manager, State, path::BaseDirectory};
+use tauri::{
+    AppHandle, Emitter, Manager, RunEvent, State, WebviewWindowBuilder, path::BaseDirectory,
+};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use veyra_launcher_core::{
@@ -16,6 +18,7 @@ use veyra_launcher_core::{
     library::Entry,
     search::Results,
     settings::Settings,
+    wardrobe::{Change, Look, Wardrobe},
 };
 
 /// The VEYRA client. Builds without it start the game as it is.
@@ -100,6 +103,31 @@ fn open_file(handle: AppHandle, app: App<'_>) -> Answer<bool> {
     Ok(true)
 }
 
+#[tauri::command(async)]
+fn wardrobe(app: App<'_>) -> Answer<Wardrobe> {
+    app.wardrobe().or_code()
+}
+
+#[tauri::command(async)]
+fn wear(app: App<'_>, change: Change) -> Answer<Wardrobe> {
+    app.wear(&change).or_code()
+}
+
+#[tauri::command(async)]
+fn find_skin(app: App<'_>, name: &str) -> Answer<Look> {
+    app.find_skin(name).or_code()
+}
+
+/// Lets the player choose the image of a skin, and wears it.
+#[tauri::command(async)]
+fn open_skin(handle: AppHandle, app: App<'_>) -> Answer<Option<Wardrobe>> {
+    let dialog = handle.dialog().file().add_filter("PNG", &["png"]);
+    let path = dialog
+        .blocking_pick_file()
+        .and_then(|file| file.into_path().ok());
+    path.map(|path| app.wear_file(&path).or_code()).transpose()
+}
+
 /// Shows the folder of a game, or the one with everything, in the system's file manager.
 #[tauri::command(async)]
 fn open_folder(handle: AppHandle, app: App<'_>, id: Option<&str>) -> Answer {
@@ -141,6 +169,13 @@ fn show_window(handle: &AppHandle, show: bool) {
     }
 }
 
+fn open_window(handle: &AppHandle) -> tauri::Result<()> {
+    for window in &handle.config().app.windows {
+        WebviewWindowBuilder::from_config(handle, window)?.build()?;
+    }
+    Ok(())
+}
+
 fn on_event(handle: &AppHandle, event: Event<'_>) {
     let result = match event {
         Event::Changed(state) => handle.emit("state", state).map_err(|err| err.to_string()),
@@ -150,6 +185,13 @@ fn on_event(handle: &AppHandle, event: Event<'_>) {
             .map_err(|err| err.to_string()),
         Event::Hide(hide) => {
             show_window(handle, !hide);
+            Ok(())
+        }
+        Event::Rest => {
+            // It was only waiting for VEYRA to close.
+            if handle.webview_windows().is_empty() {
+                handle.exit(0);
+            }
             Ok(())
         }
     };
@@ -163,6 +205,12 @@ pub fn run() {
     let result = tauri::Builder::default()
         // Two launchers would write over each other's games.
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
+            // It may have been closed while VEYRA is open.
+            if handle.get_webview_window("main").is_none()
+                && let Err(err) = open_window(handle)
+            {
+                eprintln!("could not open the window: {err}");
+            }
             show_window(handle, true)
         }))
         .plugin(tauri_plugin_dialog::init())
@@ -204,13 +252,30 @@ pub fn run() {
             mod_updates,
             find_mods,
             open_file,
+            wardrobe,
+            wear,
+            find_skin,
+            open_skin,
             open_folder,
             check_update,
             install_update,
         ])
-        .run(tauri::generate_context!());
-    if let Err(err) = result {
-        eprintln!("VEYRA failed to start: {err}");
-        std::process::exit(1);
-    }
+        .build(tauri::generate_context!());
+    let app = match result {
+        Ok(app) => app,
+        Err(err) => {
+            eprintln!("VEYRA failed to start: {err}");
+            std::process::exit(1);
+        }
+    };
+    app.run(|handle, event| {
+        // Without its window, which is what weighs, the launcher keeps talking with a VEYRA that is open.
+        if let RunEvent::ExitRequested {
+            code: None, api, ..
+        } = event
+            && handle.state::<Arc<Launcher>>().is_client_open()
+        {
+            api.prevent_exit();
+        }
+    });
 }

@@ -20,10 +20,12 @@ interface Props {
   problem?: Problem | null;
   /** They are Horizon's accounts. All of them are Premium, and the code and the problems are shown elsewhere. */
   horizon?: boolean;
+  /** The names of Horizon's accounts that are not in VEYRA, which cannot change their skins. */
+  missing?: string[];
 }
 
 /** The account in use and a menu to change, add and remove accounts. */
-export function AccountSwitcher({ accounts, code = null, problem = null, horizon = false }: Props) {
+export function AccountSwitcher({ accounts, code = null, problem = null, horizon = false, missing = [] }: Props) {
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -145,6 +147,11 @@ export function AccountSwitcher({ accounts, code = null, problem = null, horizon
             {t('account.addOffline')}
           </button>
         )}
+        {missing.map((name) => (
+          <p key={name} className="account-help muted">
+            {t('horizon.notHere', { name })}
+          </p>
+        ))}
         {error ? (
           <p className="account-help bad" role="alert">
             {t(`error.${error}`)}

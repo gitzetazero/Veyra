@@ -75,8 +75,8 @@ final class Wheel extends Screen {
             Motion one = lit.get(i);
             one.go(i == over);
             float light = one.smooth();
-            canvas.round(x - 1, y - 1, wide + 2, high + 2, 9, Colors.EDGE);
-            canvas.round(x, y, wide, high, 9, Colors.mix(Colors.BACKGROUND, Colors.TEXT, light));
+            canvas.round(x, y, wide, high, 10, Colors.mix(Colors.BACKGROUND, Colors.TEXT, light));
+            canvas.ring(x, y, wide, high, 10, Colors.mix(Colors.EDGE, Colors.TEXT, light));
             Label name = names.get(i);
             canvas.text(
                     name,

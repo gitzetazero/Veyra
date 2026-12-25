@@ -46,6 +46,10 @@ export type Problem =
   | 'needsPremium'
   | 'invalidName'
   | 'nameTaken'
+  | 'noPlayer'
+  | 'noSkin'
+  | 'notSkin'
+  | 'tooMany'
   | 'gamesBusy'
   | 'updating'
   | 'failed';
@@ -59,6 +63,8 @@ export interface Game {
   minecraft: string;
   /** The oldest version whose servers it can join, when that is not only its own. */
   serversSince: string | null;
+  /** Version of the VEYRA client, which is not the launcher's. */
+  client: string | null;
   loader: { kind: string; version: string } | null;
   memoryGb: number;
   installed: boolean;
@@ -113,6 +119,24 @@ export interface Results {
   found: (Entry & { installed: boolean })[];
 }
 
+/** A skin, drawn by Rust. */
+export interface Look {
+  id: string;
+  /** Whose it is, if it has been looked for. */
+  player: string | null;
+  front: string;
+  back: string;
+}
+
+export interface Wardrobe {
+  skin: Look | null;
+  capes: { id: string; name: string; picture: string; worn: boolean }[];
+  /** The skins worn before. */
+  kept: Look[];
+}
+
+export type Change = { type: 'player'; name: string } | { type: 'kept'; id: string } | { type: 'cape'; id: string | null };
+
 export type Action =
   /** An empty `project` is Minecraft on its own. */
   | { type: 'install'; project: string }
@@ -164,6 +188,13 @@ export const contents = (id: string) => invoke<Contents>('contents', { id });
 /** Newer versions by file name. */
 export const modUpdates = (id: string) => invoke<Record<string, string>>('mod_updates', { id });
 export const findMods = (id: string, query: string) => invoke<Entry[]>('find_mods', { id, query });
+/** What the account in use can wear. */
+export const wardrobe = () => invoke<Wardrobe>('wardrobe');
+export const wear = (change: Change) => invoke<Wardrobe>('wear', { change });
+/** The skin of another player. */
+export const findSkin = (name: string) => invoke<Look>('find_skin', { name });
+/** Lets the player choose the image of a skin, and wears it. Null if they changed their mind. */
+export const openSkin = () => invoke<Wardrobe | null>('open_skin');
 /** Lets the player choose a modpack file. False if they changed their mind. */
 export const openFile = () => invoke<boolean>('open_file');
 /** Opens the folder of a game, or the one with everything. */

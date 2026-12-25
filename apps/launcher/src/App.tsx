@@ -3,16 +3,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ACCOUNTS_MENU, AccountSwitcher } from './AccountSwitcher';
 import { act, installUpdate, saveSettings, useLauncherState, type Action, type Problem } from './backend';
 import { I18nProvider, useI18n } from './i18n';
-import { BackIcon, SettingsIcon, VeyraMark } from './icons';
+import { BackIcon, SettingsIcon, SkinIcon, VeyraMark } from './icons';
 import { ConfirmDialog } from './screens/ConfirmDialog';
 import { GameView } from './screens/GameView';
 import { Library, NO_SEARCH } from './screens/Library';
 import { Settings } from './screens/Settings';
+import { Wardrobe } from './screens/Wardrobe';
 import { transition } from './transition';
 import { UpdateNotice } from './UpdateNotice';
 import { WindowControls } from './WindowControls';
 
-type View = { screen: 'library' } | { screen: 'settings' } | { screen: 'game'; id: string };
+type View = { screen: 'library' } | { screen: 'settings' } | { screen: 'wardrobe' } | { screen: 'game'; id: string };
 
 export function App() {
   const { settings } = useLauncherState();
@@ -22,6 +23,9 @@ export function App() {
     </I18nProvider>
   );
 }
+
+/** Ids of players come with and without dashes. */
+const plain = (id: string) => id.replaceAll('-', '').toLowerCase();
 
 function Launcher() {
   const { t, language } = useI18n();
@@ -58,6 +62,17 @@ function Launcher() {
     },
     [t],
   );
+  const dress = () => {
+    if (accounts.list.find((a) => a.id === accounts.active)?.kind !== 'premium') {
+      setNotice(t('skin.needsPremium'));
+      return;
+    }
+    transition('open', () => {
+      lastOpened.current = null;
+      setNotice(null);
+      setView({ screen: 'wardrobe' });
+    });
+  };
   const dispatch = useCallback((action: Action) => act(action).catch(failed), [failed]);
 
   // Games are opened in the launcher's language, so Rust has to know which one the system has.
@@ -74,7 +89,18 @@ function Launcher() {
     // Nobody asked for it, so if it fails they are only not shown.
     if (unknown) act({ type: 'lookAtHorizon' }).catch(() => undefined);
   }, [unknown]);
-  const face = (id: string) => accounts.list.find((a) => a.id === id)?.face ?? null;
+  const same = (id: string) => accounts.list.find((a) => plain(a.id) === plain(id));
+  const face = (id: string) => same(id)?.face ?? null;
+  const missing = (state.horizonAccounts?.list ?? []).filter((a) => !same(a.id));
+  const inHorizon = state.horizonAccounts?.list.map((a) => a.id).join() ?? null;
+  const before = useRef(inHorizon);
+  useEffect(() => {
+    // Only for the one that has just signed in: the menu says it about all of them.
+    const known = before.current?.split(',');
+    const fresh = known && missing.find((a) => !known.includes(a.id));
+    if (inHorizon !== null) before.current = inHorizon;
+    if (fresh) setNotice(t('horizon.notHere', { name: fresh.name }));
+  }, [inHorizon]);
   const horizonAccounts = state.horizonAccounts && {
     ...state.horizonAccounts,
     list: state.horizonAccounts.list.map((a) => ({ ...a, face: face(a.id) })),
@@ -106,6 +132,7 @@ function Launcher() {
           <Library
             games={games}
             horizonAccounts={horizonAccounts}
+            missing={missing.map((a) => a.name)}
             dispatch={dispatch}
             find={find}
             onFind={setFind}
@@ -115,6 +142,7 @@ function Launcher() {
           />
         )}
         {game && <GameView key={game.id} game={game} dispatch={dispatch} onFailed={failed} onNotice={setNotice} />}
+        {screen === 'wardrobe' && <Wardrobe key={accounts.active} onFailed={failed} onNotice={setNotice} />}
         {screen === 'settings' && (
           <Settings
             settings={settings}
@@ -153,7 +181,13 @@ function Launcher() {
 
       {screen === 'library' && (
         <footer className="footer">
-          <AccountSwitcher accounts={accounts} code={state.signInCode} problem={state.signInProblem} />
+          <div className="footer-player">
+            <AccountSwitcher accounts={accounts} code={state.signInCode} problem={state.signInProblem} />
+            <button className="text-button" onClick={dress}>
+              <SkinIcon />
+              {t('skin.title')}
+            </button>
+          </div>
           <button
             className="text-button"
             onClick={() => {

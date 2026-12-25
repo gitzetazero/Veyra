@@ -24,6 +24,7 @@ public final class Kills extends Visual {
     private final Level size = has(Level.percent("size"));
     private final Marks marks = new Marks();
     private final Sparks sparks = new Sparks(Glow.Shape.DISC, -0.7F);
+    private final Sparks streaks = new Sparks(Glow.Shape.STREAK, -3);
     private @Nullable LivingEntity last;
     private int left;
 
@@ -90,6 +91,7 @@ public final class Kills extends Visual {
         last = null;
         marks.clear();
         sparks.clear();
+        streaks.clear();
     }
 
     @Override
@@ -116,6 +118,20 @@ public final class Kills extends Visual {
                 1.25F,
                 big,
                 tint.at(0.1F));
+        for (int i = 0; i < 16; i++) {
+            double angle = Math.random() * Math.PI * 2;
+            double out = entity.getBbWidth() * (0.4 + 0.7 * Math.random());
+            streaks.add(
+                    entity.getX() + Math.cos(angle) * out,
+                    entity.getY() + 0.3 * Math.random(),
+                    entity.getZ() + Math.sin(angle) * out,
+                    (float) Math.cos(angle) * 0.4F,
+                    7 * Sparks.some(),
+                    (float) Math.sin(angle) * 0.4F,
+                    1.1F * Sparks.some(),
+                    0.05F,
+                    tint.at((float) Math.random()));
+        }
         for (int i = 0; i < 46; i++) {
             double angle = Math.random() * Math.PI * 2;
             double out = Math.random() * entity.getBbWidth() * 0.7;
@@ -136,5 +152,6 @@ public final class Kills extends Visual {
     void draw(Glow glow, View view) {
         marks.draw(glow, view);
         sparks.draw(glow, view);
+        streaks.draw(glow, view);
     }
 }

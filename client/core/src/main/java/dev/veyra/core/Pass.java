@@ -26,6 +26,9 @@ import org.lwjgl.sdl.SDLMessageBox;
 public final class Pass implements PreLaunchEntrypoint {
     private static final String FILE = "veyra.pass";
 
+    /** Kept here because nothing of the game can be touched this early. */
+    private static String launcher = "";
+
     @Override
     public void onPreLaunch() {
         ModContainer veyra =
@@ -38,7 +41,10 @@ public final class Pass implements PreLaunchEntrypoint {
         }
         try {
             Path file = veyra.findPath(FILE).orElse(null);
-            if (file != null && opens(Files.readString(file), told(System.in))) {
+            // The pass, and where the launcher waits for the client to talk with it.
+            String[] told = told(System.in).split(" ", 2);
+            if (file != null && opens(Files.readString(file), told[0])) {
+                launcher = told.length > 1 ? told[1] : "";
                 return;
             }
         } catch (IOException err) {
@@ -54,6 +60,11 @@ public final class Pass implements PreLaunchEntrypoint {
                         : "The VEYRA client only opens from Veyra Launcher.",
                 0);
         System.exit(1);
+    }
+
+    /** Where the launcher waits: its port and a secret. Nothing, if it does not. */
+    static String launcher() {
+        return launcher;
     }
 
     /** The first line, or nothing if nobody has written one: it never waits. */

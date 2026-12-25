@@ -21,6 +21,13 @@ pub fn is_valid_language_code(code: &str) -> bool {
             .all(|p| (2..=4).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_lowercase()))
 }
 
+/// The `lang` option, if it is there and makes sense.
+pub fn language(options: &str) -> Option<&str> {
+    let mut values = options.lines().filter_map(|line| line.split_once(':'));
+    let (_, code) = values.find(|(key, _)| *key == "lang")?;
+    is_valid_language_code(code).then_some(code)
+}
+
 /// Returns `options` with its `lang` line set to `code`, keeping every other line and the original line endings.
 /// Adds the line when it is missing (a fresh instance has no `options.txt` yet: pass an empty string).
 pub fn with_language(options: &str, code: &str) -> Result<String, OptionsError> {
@@ -70,6 +77,14 @@ mod tests {
             with_language("fov:0.5", "ja_jp"),
             Ok("fov:0.5\nlang:ja_jp\n".into())
         );
+    }
+
+    #[test]
+    fn reads_the_language() {
+        assert_eq!(language("fov:0.5\r\nlang:es_mx\r\n"), Some("es_mx"));
+        for none in ["", "language_reload:true", "lang:", "lang:../x"] {
+            assert_eq!(language(none), None, "{none:?}");
+        }
     }
 
     #[test]

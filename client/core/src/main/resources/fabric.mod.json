@@ -5,7 +5,10 @@
   "name": "VEYRA",
   "description": "The VEYRA client: modules, their screens and what they show while playing.",
   "license": "GPL-3.0-only",
-  "contact": {},
+  "contact": {
+    "homepage": "https://github.com/gitzetazero/Veyra",
+    "sources": "https://github.com/gitzetazero/Veyra"
+  },
   "environment": "client",
   "entrypoints": {
     "client": [

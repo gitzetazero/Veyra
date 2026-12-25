@@ -8,6 +8,7 @@ use std::{
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
+        mpsc,
     },
     thread,
     time::Duration,
@@ -16,7 +17,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    accounts::{Account, AccountKind, Accounts},
+    accounts::{Account, AccountError, AccountKind, Accounts},
     client,
     error::{Error, Result},
     files::{self, Folders},
@@ -24,16 +25,18 @@ use crate::{
     install,
     launch::{self, Player, Session},
     library::{Entry, Game, Library, OFFICIAL_ID, Source, Status},
+    link::{self, Ask, Client, Door, Say},
     loader::LoaderKind,
     microsoft::{self, SignedIn},
     minecraft::{self, Version},
     modrinth,
     mods::{self, Mod},
     net::{Http, Job, Progress, Step},
-    official,
+    official, options,
     search::{self, Results},
     settings::{MEMORY_GB, Settings},
     vault::Vault,
+    wardrobe::{self, Change, Look, Wardrobe},
     worlds::{self, World},
 };
 
@@ -173,6 +176,8 @@ pub enum Event<'a> {
     Open(&'a str),
     /// The launcher's window should be hidden, or shown again.
     Hide(bool),
+    /// A game has closed, or finished installing, and everything about it has been saved.
+    Rest,
 }
 
 pub struct Setup {
@@ -200,6 +205,8 @@ pub struct Launcher {
     signing: Mutex<()>,
     /// Held while Horizon is asked something: all its answers go to the same file. Lock it before `data`.
     horizon: Mutex<()>,
+    /// The client, while it is open. Lock it after `data`.
+    link: Mutex<Option<Client>>,
 }
 
 struct Data {
@@ -247,17 +254,44 @@ fn load<T: Default>(path: &Path, read: impl Fn(&Path) -> Result<T>) -> T {
     })
 }
 
+fn official_folder(root: &Path) -> PathBuf {
+    root.join("games").join(OFFICIAL_ID)
+}
+
+/// The language of VEYRA, once it has been opened.
+fn game_language(root: &Path) -> Option<String> {
+    let options = std::fs::read_to_string(official_folder(root).join("options.txt")).ok()?;
+    options::language(&options).map(String::from)
+}
+
+/// Changes the language of a VEYRA that is not open. Without options yet, it takes the launcher's when it opens.
+fn tell_language(root: &Path, language: &str) -> Result {
+    let path = official_folder(root).join("options.txt");
+    if let Ok(current) = std::fs::read_to_string(&path)
+        && let Ok(changed) = options::with_language(&current, language)
+    {
+        files::write(&path, changed.as_bytes())?;
+    }
+    Ok(())
+}
+
 impl Launcher {
     pub fn new(setup: Setup, notify: impl Fn(Event<'_>) + Send + Sync + 'static) -> Arc<Self> {
         let root = setup.root;
-        let settings = load(&root.join("settings.json"), Settings::load);
+        let mut settings = load(&root.join("settings.json"), Settings::load);
+        // It may have been changed in VEYRA with the launcher closed.
+        if settings.language.is_some() {
+            settings.language = game_language(&root).or(settings.language);
+        }
         let games: Vec<Game> = load(&root.join("library.json"), |p| {
             Ok(files::read_json(p)?.unwrap_or_default())
         });
         let saved: SavedAccounts = load(&root.join("accounts.json"), |p| {
             Ok(files::read_json(p)?.unwrap_or_default())
         });
-        let mut fixed = vec![official::game(settings.memory_gb)];
+        let mut official = official::game(settings.memory_gb);
+        official.client = setup.client.and_then(client::version);
+        let mut fixed = vec![official];
         if horizon::AVAILABLE {
             fixed.push(horizon::game(settings.memory_gb));
         }
@@ -286,6 +320,7 @@ impl Launcher {
             }),
             signing: Mutex::new(()),
             horizon: Mutex::new(()),
+            link: Mutex::new(None),
         })
     }
 
@@ -303,6 +338,7 @@ impl Launcher {
         let result = change(&mut data)?;
         // Still locked, so that states reach the UI in order.
         (self.notify)(Event::Changed(&data.state));
+        self.tell(&data.state);
         Ok(result)
     }
 
@@ -327,9 +363,139 @@ impl Launcher {
         let settings = settings.sanitized();
         self.show(|data| {
             files::write_json(&self.folders.root.join("settings.json"), &settings)?;
+            if let Some(language) = &settings.language
+                && data.state.settings.language != settings.language
+            {
+                // It is only a preference: the launcher keeps it even if VEYRA cannot be told. One that is open is
+                // told at the end, and writes its own options.
+                let open = data.running.contains_key(OFFICIAL_ID);
+                if !open && let Err(err) = tell_language(&self.folders.root, language) {
+                    eprintln!("VEYRA was not told the language: {err}");
+                }
+            }
             data.state.settings = settings;
             Ok(())
         })
+    }
+
+    /// Takes the language that has been chosen inside VEYRA.
+    fn follow_language(&self, code: String) -> Result {
+        self.show(|data| {
+            data.state.settings.language = Some(code);
+            files::write_json(
+                &self.folders.root.join("settings.json"),
+                &data.state.settings,
+            )
+        })
+    }
+
+    /// Tells the client that is open what has changed.
+    fn tell(&self, state: &State) {
+        if let Some(client) = lock(&self.link).as_mut() {
+            client.follow(
+                &state.accounts,
+                state.sign_in_code.as_deref(),
+                state.sign_in_problem,
+                state.settings.language.as_deref(),
+            );
+        }
+    }
+
+    /// Talks with the client until `closed`.
+    fn talk(self: &Arc<Self>, door: &Door, playing: String, closed: &AtomicBool) {
+        let Some(mut reader) = door.wait(closed) else {
+            return;
+        };
+        let Ok(stream) = reader.get_ref().try_clone() else {
+            return;
+        };
+        let (enter, entering) = mpsc::channel();
+        {
+            let data = self.data();
+            let language = data.state.settings.language.clone();
+            *lock(&self.link) = Some(Client::new(stream, language, playing, enter));
+            self.tell(&data.state);
+        }
+        // Someone may have to sign in again, and meanwhile the client can ask for other things.
+        let launcher = Arc::clone(self);
+        thread::spawn(move || {
+            while entering.recv().is_ok() {
+                match launcher.player() {
+                    Ok(player) => launcher.say(&Say::Enter {
+                        id: &player.id,
+                        name: &player.name,
+                        token: &player.token,
+                    }),
+                    Err(err) => eprintln!("the client stays with its account: {err}"),
+                }
+            }
+        });
+        while let Some(ask) = link::hear(&mut reader) {
+            self.answer(ask);
+        }
+        *lock(&self.link) = None;
+    }
+
+    fn say(&self, what: &Say<'_>) {
+        if let Some(client) = lock(&self.link).as_mut() {
+            client.say(what);
+        }
+    }
+
+    fn answer(self: &Arc<Self>, ask: Ask) {
+        let (number, result) = match ask {
+            Ask::Hello { .. } => return,
+            Ask::Language { code } => {
+                if let Some(client) = lock(&self.link).as_mut() {
+                    client.speaks(&code);
+                }
+                if let Err(err) = self.follow_language(code) {
+                    eprintln!("the language of VEYRA was not kept: {err}");
+                }
+                return;
+            }
+            Ask::CancelAccount => {
+                if let Err(err) = self.act(Action::CancelPremium) {
+                    eprintln!("sign-in: {err}");
+                }
+                return;
+            }
+            Ask::SelectAccount { number, id } => (number, self.choose(&id).map(|()| (None, None))),
+            Ask::AddAccount { number } => {
+                (number, self.act(Action::AddPremium).map(|()| (None, None)))
+            }
+            Ask::Wardrobe { number } => (number, self.wardrobe().map(|all| (Some(all), None))),
+            Ask::Wear { number, change } => {
+                (number, self.wear(&change).map(|all| (Some(all), None)))
+            }
+            Ask::FindSkin { number, name } => {
+                (number, self.find_skin(&name).map(|look| (None, Some(look))))
+            }
+        };
+        let problem = result.as_ref().err().map(|err| {
+            eprintln!("{err}");
+            err.code()
+        });
+        let (wardrobe, look) = result.unwrap_or_default();
+        self.say(&Say::Answer {
+            number,
+            problem,
+            wardrobe: wardrobe.as_ref(),
+            look: look.as_ref(),
+        });
+    }
+
+    /// Changes the account in use, if it can play.
+    fn choose(&self, id: &str) -> Result {
+        let account = self.data().state.accounts.clone();
+        let account = account.list().iter().find(|account| account.id == id);
+        self.player_of(account.cloned().ok_or(AccountError::Unknown)?)?;
+        self.change(|data| Ok(data.state.accounts.select(id)?))
+    }
+
+    /// Whether VEYRA is open, and talks with this launcher.
+    pub fn is_client_open(&self) -> bool {
+        self.data().running.contains_key(OFFICIAL_ID)
     }
 
     // ---------- Questions ----------
@@ -712,12 +878,13 @@ impl Launcher {
             if let Err(err) = launcher.finish(&id, result) {
                 eprintln!("{id}: {err}");
             }
+            (launcher.notify)(Event::Rest);
         });
         Ok(())
     }
 
     /// Installs a game, and opens it if `then` says so.
-    fn run(&self, id: &str, thorough: bool, then: Then, job: &Job) -> Result {
+    fn run(self: &Arc<Self>, id: &str, thorough: bool, then: Then, job: &Job) -> Result {
         let version = self.prepare(id, job, |game| {
             install::prepare(&self.http, &self.folders, game, thorough, job)
         })?;
@@ -827,7 +994,13 @@ impl Launcher {
     }
 
     /// Opens the game and waits until it closes.
-    fn play(&self, id: &str, version: &Version, world: Option<&str>, job: &Job) -> Result {
+    fn play(
+        self: &Arc<Self>,
+        id: &str,
+        version: &Version,
+        world: Option<&str>,
+        job: &Job,
+    ) -> Result {
         self.show_step(id, Step::Opening)?;
         let player = self.player()?;
         job.check()?;
@@ -840,8 +1013,16 @@ impl Launcher {
             built.map(|c| client::build(&self.folders, &version.client_jar(&self.folders), c));
         // It is deleted at the end, when the game has closed.
         let built = built.transpose()?;
+        // Without it, the client only cannot change what the launcher keeps.
+        let door = built.as_ref().and_then(|_| {
+            let door = Door::open();
+            door.inspect_err(|err| eprintln!("{err}")).ok()
+        });
+        let playing = self.data().state.accounts.active().map(|a| a.id.clone());
+        let playing = playing.unwrap_or_default();
         let session = Session {
             client: built.as_ref(),
+            link: door.as_ref().map(Door::address),
             folder: &folder,
             player: &player,
             client_id: self.client_id,
@@ -850,7 +1031,19 @@ impl Launcher {
             world,
         };
         let child = launch::start(&self.folders, version, &session)?;
-        self.watch(id, child)
+        let Some(door) = door else {
+            return self.watch(id, child);
+        };
+        let closed = AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| self.talk(&door, playing, &closed));
+            let result = self.watch(id, child);
+            closed.store(true, Ordering::Relaxed);
+            if let Some(client) = lock(&self.link).as_ref() {
+                client.close();
+            }
+            result
+        })
     }
 
     /// Shows a game as running until it closes.
@@ -1037,10 +1230,50 @@ impl Launcher {
         Ok(player)
     }
 
+    /// What the account in use can wear.
+    pub fn wardrobe(&self) -> Result<Wardrobe> {
+        self.dress(|folder, token| wardrobe::open(&self.http, folder, token))
+    }
+
+    /// Changes the skin or the cape of the account in use, for everyone who sees the player.
+    pub fn wear(&self, change: &Change) -> Result<Wardrobe> {
+        self.dress(|folder, token| wardrobe::change(&self.http, folder, token, change))
+    }
+
+    pub fn wear_file(&self, path: &Path) -> Result<Wardrobe> {
+        self.dress(|folder, token| wardrobe::wear_file(&self.http, folder, token, path))
+    }
+
+    /// The skin of another player.
+    pub fn find_skin(&self, name: &str) -> Result<Look> {
+        wardrobe::find(&self.http, name)
+    }
+
+    fn dress(&self, work: impl FnOnce(&Path, &str) -> Result<Wardrobe>) -> Result<Wardrobe> {
+        let player = self.player()?;
+        if player.token.is_empty() {
+            return Err(AccountError::NeedsPremium.into());
+        }
+        let wardrobe = work(&self.folders.root.join("skins"), &player.token)?;
+        let face = wardrobe.skin.as_ref().and_then(|skin| skin.face.clone());
+        let accounts = self.data().state.accounts.clone();
+        let known = accounts.list().iter().find(|a| a.id == player.id);
+        if face.is_some() && known.is_some_and(|a| a.face != face) {
+            self.change(|data| {
+                data.state.accounts.set_face(&player.id, face);
+                Ok(())
+            })?;
+        }
+        Ok(wardrobe)
+    }
+
     /// The account in use, ready to play.
     fn player(&self) -> Result<Player> {
         let account = self.data().state.accounts.active().cloned();
-        let account = account.ok_or_else(|| Error::SignIn("there are no accounts".into()))?;
+        self.player_of(account.ok_or_else(|| Error::SignIn("there are no accounts".into()))?)
+    }
+
+    fn player_of(&self, account: Account) -> Result<Player> {
         if account.kind == AccountKind::Offline {
             return Ok(Player::offline(&account.name));
         }
@@ -1069,6 +1302,11 @@ impl Launcher {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        io::{BufRead, BufReader, Read, Write},
+        net::TcpStream,
+    };
+
     use super::*;
     use crate::files::testing::TempFolder;
 
@@ -1119,6 +1357,133 @@ mod tests {
             launcher.state().games.games().first().map(|g| g.status),
             Some(Status::New)
         );
+    }
+
+    #[test]
+    fn veyra_and_the_launcher_share_the_language() -> Result {
+        let temp = TempFolder::new("launcher-language");
+        let options = official_folder(&temp.0).join("options.txt");
+        let speak = |launcher: &Launcher, code: &str| {
+            launcher.save_settings(Settings {
+                language: Some(code.into()),
+                ..launcher.state().settings
+            })
+        };
+        let first = launcher(&temp.0);
+        // Before VEYRA has been opened there is nothing to change.
+        speak(&first, "es_es")?;
+        assert!(!options.exists());
+        files::write(&options, b"fov:0.5\nlang:es_es\n")?;
+        speak(&first, "fr_fr")?;
+        assert_eq!(game_language(&temp.0).as_deref(), Some("fr_fr"));
+        // Changed in the game with the launcher closed.
+        files::write(&options, b"lang:ja_jp\n")?;
+        let again = launcher(&temp.0);
+        assert_eq!(again.state().settings.language.as_deref(), Some("ja_jp"));
+        // While it is open, it is the game who writes its options.
+        again.show(|data| {
+            let running = Running {
+                pid: 0,
+                closing: false,
+            };
+            data.running.insert(OFFICIAL_ID.into(), running);
+            Ok(())
+        })?;
+        speak(&again, "de_de")?;
+        assert_eq!(game_language(&temp.0).as_deref(), Some("ja_jp"));
+        Ok(())
+    }
+
+    #[test]
+    fn the_client_and_the_launcher_follow_each_other() -> Result {
+        let temp = TempFolder::new("launcher-link");
+        let account = |id: &str, name: &str, kind| Account {
+            id: id.into(),
+            name: name.into(),
+            kind,
+            face: None,
+        };
+        let saved = SavedAccounts {
+            list: vec![
+                account("offline:alex", "Alex", AccountKind::Offline),
+                account("offline:steve", "Steve", AccountKind::Offline),
+                account("1", "Unsigned", AccountKind::Premium),
+            ],
+            active: None,
+        };
+        files::write_json(&temp.0.join("accounts.json"), &saved)?;
+        let launcher = launcher(&temp.0);
+        let door = Door::open()?;
+        let address = door.address();
+        let (port, secret) = address.split_once(' ').unwrap_or_default();
+        let port: u16 = port.parse().unwrap_or_default();
+        let closed = AtomicBool::new(false);
+        let failed = |err: std::io::Error| Error::Process("test".into(), err.to_string());
+        thread::scope(|scope| {
+            scope.spawn(|| launcher.talk(&door, "offline:alex".into(), &closed));
+            // Whoever does not know the secret is not heard.
+            let mut other = TcpStream::connect(("127.0.0.1", port)).map_err(failed)?;
+            writeln!(other, r#"{{"type":"hello","secret":"no"}}"#).map_err(failed)?;
+            assert_eq!(other.read(&mut [0]).unwrap_or(0), 0);
+
+            let mut client = TcpStream::connect(("127.0.0.1", port)).map_err(failed)?;
+            writeln!(client, r#"{{"type":"hello","secret":"{secret}"}}"#).map_err(failed)?;
+            let mut lines = BufReader::new(client.try_clone().map_err(failed)?).lines();
+            let mut next = || -> Result<serde_json::Value> {
+                let line = lines
+                    .next()
+                    .unwrap_or_else(|| Ok("{}".into()))
+                    .map_err(failed)?;
+                serde_json::from_str(&line).map_err(Error::format("test"))
+            };
+            let first = next()?;
+            assert_eq!(first["type"], "accounts");
+            assert_eq!(first["accounts"]["active"], "offline:alex");
+
+            // The game changes the account...
+            let ask = r#"{"type":"selectAccount","number":1,"id":"offline:steve"}"#;
+            writeln!(client, "{ask}").map_err(failed)?;
+            assert_eq!(next()?["accounts"]["active"], "offline:steve");
+            // ...and the answer and who enters come in any order.
+            let both = [next()?, next()?];
+            let of = |kind: &str| both.iter().find(|said| said["type"] == kind).cloned();
+            assert_eq!(of("enter").unwrap_or_default()["name"], "Steve");
+            assert_eq!(of("answer").unwrap_or_default()["number"], 1);
+            let active = launcher.state().accounts.active().map(|a| a.name.clone());
+            assert_eq!(active.as_deref(), Some("Steve"));
+
+            // An account that has to sign in again is not chosen.
+            let ask = r#"{"type":"selectAccount","number":2,"id":"1"}"#;
+            writeln!(client, "{ask}").map_err(failed)?;
+            assert_eq!(next()?["problem"], "signIn");
+
+            // The launcher changes it.
+            launcher.act(Action::SelectAccount {
+                id: "offline:alex".into(),
+            })?;
+            assert_eq!(next()?["accounts"]["active"], "offline:alex");
+            assert_eq!(next()?["name"], "Alex");
+
+            // The language, both ways.
+            launcher.save_settings(Settings {
+                language: Some("fr_fr".into()),
+                ..launcher.state().settings
+            })?;
+            assert_eq!(next()?["code"], "fr_fr");
+            writeln!(client, r#"{{"type":"language","code":"ja_jp"}}"#).map_err(failed)?;
+            // Its own change is not told back, so the next thing said is the answer.
+            let ask = r#"{"type":"wardrobe","number":3}"#;
+            writeln!(client, "{ask}").map_err(failed)?;
+            let answer = next()?;
+            assert_eq!(answer["number"], 3);
+            assert_eq!(answer["problem"], "needsPremium");
+            let language = launcher.state().settings.language;
+            assert_eq!(language.as_deref(), Some("ja_jp"));
+            client.shutdown(std::net::Shutdown::Both).map_err(failed)?;
+            Ok::<_, Error>(())
+        })?;
+        assert!(lock(&launcher.link).is_none());
+        Ok(())
     }
 
     #[test]

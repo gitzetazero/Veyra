@@ -13,7 +13,7 @@ import {
 } from '../backend';
 import { useI18n } from '../i18n';
 import { CloseIcon, FileIcon, SearchIcon } from '../icons';
-import { Cover, Progress, useProgressText, useSourceName, versionsOf } from '../ui';
+import { Cover, Progress, useProgressText, sourceOf, useSourceName, versionsOf } from '../ui';
 
 export interface Find {
   active: boolean;
@@ -25,6 +25,8 @@ interface Props {
   games: Game[];
   /** The accounts signed in to Horizon, once they are known. */
   horizonAccounts: Accounts | null;
+  /** The names of the ones that are not in VEYRA. */
+  missing: string[];
   dispatch: (action: Action) => void;
   find: Find;
   onFind: (find: Find) => void;
@@ -34,7 +36,7 @@ interface Props {
   onFailed: (problem: Problem) => void;
 }
 
-export function Library({ games, horizonAccounts, dispatch, find, onFind, focusId, onOpen, onFailed }: Props) {
+export function Library({ games, horizonAccounts, missing, dispatch, find, onFind, focusId, onOpen, onFailed }: Props) {
   const { t } = useI18n();
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -64,6 +66,7 @@ export function Library({ games, horizonAccounts, dispatch, find, onFind, focusI
       key={game.id}
       game={game}
       accounts={game.source === 'horizon' ? horizonAccounts : null}
+      missing={missing}
       featured={featured}
       dispatch={dispatch}
       onOpen={onOpen}
@@ -147,10 +150,21 @@ export function Library({ games, horizonAccounts, dispatch, find, onFind, focusI
   );
 }
 
-export function RowText({ name, bad, children }: { name: string; bad?: boolean; children: ReactNode }) {
+interface RowTextProps {
+  name: string;
+  /** What it is, next to its name. */
+  about?: string | null;
+  bad?: boolean;
+  children: ReactNode;
+}
+
+export function RowText({ name, about, bad, children }: RowTextProps) {
   return (
     <span className="row-text">
-      <span className="row-name">{name}</span>
+      <span className="row-title">
+        <span className="row-name">{name}</span>
+        {about && <span className="muted">{about}</span>}
+      </span>
       <span className={bad ? 'bad' : 'muted'}>{children}</span>
     </span>
   );
@@ -160,13 +174,15 @@ interface GameRowProps {
   game: Game;
   /** Its own accounts, if it does not use VEYRA's. */
   accounts: Accounts | null;
+  /** The names of the ones that are not in VEYRA. */
+  missing: string[];
   /** Larger row whose main button is always visible. */
   featured: boolean;
   dispatch: (action: Action) => void;
   onOpen: (id: string) => void;
 }
 
-function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
+function GameRow({ game, accounts, missing, featured, dispatch, onOpen }: GameRowProps) {
   const { t } = useI18n();
   const sourceName = useSourceName();
   const progressText = useProgressText();
@@ -177,11 +193,14 @@ function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
   const switcher = status.kind === 'ready' && !problem ? accounts : null;
   const detail = {
     new: game.source === 'horizon' ? t('horizon.summary') : t('game.notInstalled'),
-    ready: [sourceName(game.source), versionsOf(game)].filter(Boolean).join(', '),
+    ready: [sourceOf(game, sourceName), versionsOf(game)].filter(Boolean).join(', '),
     running: t('game.running'),
     busy: t('install.preparing'),
     installing: progressText(status),
   }[status.kind];
+
+  // Before it is installed, the second line already says it.
+  const about = game.source === 'horizon' && (status.kind !== 'new' || problem) ? t('horizon.summary') : null;
 
   const button = (
     {
@@ -197,7 +216,7 @@ function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
     <li className={`row${featured ? ' row-featured' : ''}`} data-status={status.kind}>
       <button className="row-main" data-game={id} onClick={() => onOpen(id)}>
         <Cover entry={game} />
-        <RowText name={name} bad={idle && problem !== null}>
+        <RowText name={name} about={about} bad={idle && problem !== null}>
           {/* Its place is kept by a space. */}
           {idle && problem ? t(`error.${problem}`) : switcher ? '\u00a0' : detail}
           {status.kind === 'installing' && <Progress percent={status.percent} label={name} />}
@@ -205,7 +224,7 @@ function GameRow({ game, accounts, featured, dispatch, onOpen }: GameRowProps) {
       </button>
       {switcher && (
         <div className="row-account">
-          <AccountSwitcher horizon accounts={switcher} />
+          <AccountSwitcher horizon accounts={switcher} missing={missing} />
         </div>
       )}
       {button && (

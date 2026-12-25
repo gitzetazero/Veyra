@@ -2,6 +2,7 @@
 package dev.veyra.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.veyra.core.VeyraClient;
 import dev.veyra.core.modules.HudModule;
 import dev.veyra.core.modules.Module;
 import dev.veyra.core.modules.Modules;
@@ -61,10 +62,26 @@ public final class ModulesTest implements FabricClientGameTest {
                 click(context, "Todos");
                 context.waitTicks(6);
             }
-            for (Module module : Modules.ALL) {
+            List<Module> all = Modules.ALL.stream().filter(Modules::here).toList();
+            check(all.size() == Modules.ALL.size() - 4, "what is for Hypixel is only there");
+            for (Module module : all) {
                 turn(context, module);
             }
-            check(on(context) == Modules.ALL.size(), "a click turns each one on");
+            String off = String.join(
+                    ", ",
+                    all.stream().filter(module -> !module.on()).map(Module::id).toList());
+            check(off.isEmpty(), "a click turns each one on, but not " + off);
+            // How to change each one, with its example, which is drawn too.
+            for (Module module : all) {
+                click(context, "Buscar un módulo");
+                input.typeChars(module.name().getString());
+                context.waitTicks(6);
+                click(context, module.name().getString());
+                context.waitTicks(3);
+                click(context, "Todos");
+            }
+            click(context, all.getLast().name().getString());
+            context.waitTicks(10);
             context.waitTicks(10);
             context.takeScreenshot("2-all-on");
 
@@ -97,6 +114,11 @@ public final class ModulesTest implements FabricClientGameTest {
             context.takeScreenshot("5-playing");
             input.releaseKey(options -> options.keyUp);
             input.releaseKey(options -> options.keyJump);
+            input.holdKey(options -> VeyraClient.EMOTES);
+            context.waitTicks(8);
+            context.takeScreenshot("5-wheel");
+            input.releaseKey(options -> VeyraClient.EMOTES);
+            context.waitForScreen(null);
             float angle = context.computeOnClient(
                     client -> client.gameRenderer.mainCamera().getFov());
             input.holdKey(InputConstants.KEY_C);

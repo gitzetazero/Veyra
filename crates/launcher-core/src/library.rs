@@ -74,6 +74,9 @@ pub struct Game {
     /// The oldest version whose servers it can join, when that is not only its own.
     #[serde(skip_deserializing)]
     pub servers_since: Option<&'static str>,
+    /// Version of the VEYRA client, for the official game.
+    #[serde(skip_deserializing)]
+    pub client: Option<String>,
     #[serde(default)]
     pub loader: Option<Loader>,
     pub memory_gb: u8,
@@ -103,6 +106,7 @@ impl Game {
             cover: None,
             minecraft: String::new(),
             servers_since: None,
+            client: None,
             loader: None,
             memory_gb,
             installed: false,
@@ -139,6 +143,7 @@ impl Library {
             match games.iter_mut().find(|g| g.id == game.id) {
                 Some(known) => {
                     game.servers_since = known.servers_since;
+                    game.client = known.client.take();
                     *known = game;
                 }
                 None => games.push(game),

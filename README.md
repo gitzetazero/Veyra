@@ -23,13 +23,19 @@
 
 ## The VEYRA client
 
-<img src=".github/assets/client-menu.jpg" alt="The main menu of the VEYRA client in Spanish: an aurora over a lake at night, the buttons in the middle and the player on the right.">
+<img src=".github/assets/client-menu.jpg" alt="The main menu of the VEYRA client: an aurora over a lake at night, the buttons in the middle, the player on the right and their account in the corner.">
 
-VEYRA has its own client, with 68 modules that you turn on and off in a panel (right Shift):
+VEYRA has its own client, with 77 modules that you turn on and off in a panel (right Shift):
 
 - **Visuals**: skies, water and weather, wings, auras, capes, hats, pets, trails, hits, swords, totems and looks for the whole picture, each with its colours and options.
+- **Combat**: how far you hit from, combos, the health of whoever you fight, potions left. They only show what the game already knows.
+- **Hypixel**: its own category, which is only there while you play on Hypixel.
 - **Presets**: twelve sets of visuals that go well together, with photos, to start from.
 - **While playing**: FPS, keys, clicks, armour, ping, coordinates, waypoints, crosshair and zoom.
+
+Without leaving the game you can also change your account, your skin and your cape, see the skin of any player by their name and wear it. The launcher and the client follow each other: the account and the language are always the same in both.
+
+Each server in your list can have its own version, from 1.8 to the newest one. If you do not choose, VEYRA finds out which one it needs.
 
 None of it is a cheat. Each server has its own rules about mods, so read them before you join.
 
@@ -40,12 +46,12 @@ None of it is a cheat. Each server has its own rules about mods, so read them be
   <img src="client/core/src/main/resources/assets/veyra/photos/ice/0.jpg" width="49%" alt="A world of ice and snow in blue light.">
 </p>
 
-<img src=".github/assets/client-presets.jpg" alt="The panel of the client in Spanish, with the list of presets and their photos.">
+<img src=".github/assets/client-presets.jpg" alt="The panel of the client, with the list of presets and their photos.">
 
 ## What it takes care of
 
 - **Mods**: turn them on and off, add them and update them.
-- **Accounts**: switch between Premium and No Premium ones. Adding a No Premium account needs a Premium one first.
+- **Accounts**: switch between Premium and No Premium ones, and change the skin and the cape of the Premium ones. Adding a No Premium account needs a Premium one first.
 - **Updates**: it asks GitHub for a new version when it opens, and installs it when you say so.
 - **Your files**: it never touches `.minecraft`. Everything is in `%LOCALAPPDATA%\dev.veyra.launcher`.
 - **Your safety**: every download is checked against the hash its author publishes, new versions of Veyra must be signed with its key, and sign-ins are encrypted. Your Microsoft password is only typed on Microsoft's page.
@@ -58,7 +64,7 @@ Everything is done in Rust; the window is [Tauri](https://tauri.app) with a smal
 |---|---|---|
 | `crates/launcher-core/` | What the launcher does: downloads, Java, loaders, mods, accounts, starting games | GPL-3.0-only |
 | `apps/launcher/` | The desktop app: Tauri in `src-tauri/`, UI in `src/` | GPL-3.0-only |
-| `client/` | The VEYRA client (Java): the modules, what they show while playing and the look of the game's menus | GPL-3.0-only; `client/api` Apache-2.0 |
+| `client/` | The VEYRA client (Java): the modules, what they show while playing and the look and sound of the game's menus | GPL-3.0-only; `client/api` Apache-2.0 |
 
 ## Building
 
@@ -78,9 +84,9 @@ cd client && ./gradlew build
 
 `VEYRA_HOME` keeps everything in another folder, to try things out. Forks must register their own Microsoft Entra application and set `VEYRA_MSA_CLIENT_ID` when building, and put their own key and address for updates in `tauri.conf.json`.
 
-## Contributing
+## Security
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, as [SECURITY.md](SECURITY.md) says.
+Report security issues privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Licence
 

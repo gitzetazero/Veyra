@@ -2,6 +2,7 @@
 package dev.veyra.core.screen;
 
 import dev.veyra.core.modules.Category;
+import dev.veyra.core.modules.Hypixel;
 import dev.veyra.core.modules.Module;
 import dev.veyra.core.ui.Icon;
 import java.util.ArrayList;
@@ -17,7 +18,13 @@ import net.minecraft.network.chat.Component;
  */
 record Section(Icon icon, Component title, Predicate<Module> has, boolean inner, boolean first) {
     private static final Icon PRESETS = Icon.PRESETS;
-    static final List<Section> ALL = all();
+    private static final List<Section> ALL = all();
+    private static final List<Section> USUAL = ALL.subList(0, ALL.size() - 1);
+
+    /** The ones that are there now. */
+    static List<Section> now() {
+        return Hypixel.here() ? ALL : USUAL;
+    }
 
     /** The one with whole looks, and not modules. */
     boolean presets() {

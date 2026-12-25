@@ -16,10 +16,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class OldServer implements AutoCloseable {
     static final int ZOMBIE = 77;
     private static final int PROTOCOL = 47;
-    private static final String STATUS = "{\"version\":{\"name\":\"1.8.8\",\"protocol\":47},"
-            + "\"players\":{\"max\":1,\"online\":0},\"description\":{\"text\":\"1.8.8\"}}";
+
+    private static String status(String name, int number) {
+        return "{\"version\":{\"name\":\"" + name + "\",\"protocol\":" + number + "},"
+                + "\"players\":{\"max\":1,\"online\":0},\"description\":{\"text\":\"1.8.8\"}}";
+    }
+
+    /** Whether something in front of it says that everybody can come in, as Velocity does. */
+    private final boolean proxy;
 
     final AtomicInteger hits = new AtomicInteger();
+    final AtomicInteger refusals = new AtomicInteger();
     final AtomicInteger blocks = new AtomicInteger();
     /** The version that the last player who came in said it had. */
     volatile int spoken;
@@ -28,7 +35,8 @@ final class OldServer implements AutoCloseable {
 
     private final ServerSocket socket = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
 
-    OldServer() throws IOException {
+    OldServer(boolean proxy) throws IOException {
+        this.proxy = proxy;
         Thread.ofVirtual().start(() -> {
             while (!socket.isClosed()) {
                 try {
@@ -65,7 +73,10 @@ final class OldServer implements AutoCloseable {
             hello.readUnsignedShort();
             if (number(hello) == 1) {
                 packet(in);
-                send(out, 0x00, to -> text(to, STATUS));
+                send(
+                        out,
+                        0x00,
+                        to -> text(to, proxy ? status("Velocity 1.7.2-26.4.1", version) : status("1.8.8", PROTOCOL)));
                 DataInputStream ping = packet(in);
                 number(ping);
                 long time = ping.readLong();
@@ -73,10 +84,14 @@ final class OldServer implements AutoCloseable {
                 return;
             }
             spoken = version;
+            DataInputStream login = packet(in);
             if (version != PROTOCOL) {
+                if (proxy) {
+                    refusals.incrementAndGet();
+                    send(out, 0x00, to -> text(to, "{\"text\":\"Outdated client! Please use 1.8.8\"}"));
+                }
                 return;
             }
-            DataInputStream login = packet(in);
             number(login);
             String name = text(login);
             send(out, 0x02, to -> {
@@ -84,6 +99,13 @@ final class OldServer implements AutoCloseable {
                 text(to, name);
             });
             world(out);
+            if (proxy) {
+                // A place inside it wants another version.
+                send(out, 0x02, to -> {
+                    text(to, "{\"text\":\"Necesitas la 1.12.2 para entrar en Survival\"}");
+                    to.writeByte(0);
+                });
+            }
             while (true) {
                 DataInputStream said = packet(in);
                 switch (number(said)) {

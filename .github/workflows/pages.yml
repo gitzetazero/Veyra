@@ -1,10 +1,10 @@
-# Publishes `site/` at https://gitzetazero.github.io/Veyra/. The pictures that the launcher or the README already have
+# Publishes `site/` at https://gitzetazero.github.io/Veyra/. The pictures that the launcher, the client or the README already have
 # are taken from there.
 name: pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/assets/**', '.github/workflows/pages.yml']
+    paths: ['site/**', '.github/assets/**', 'client/core/src/main/resources/assets/veyra/photos/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +22,13 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: cp apps/launcher/public/{block,horizon}.svg .github/assets/banner.png site/assets/ && cp apps/launcher/app-icon.svg site/assets/icon.svg
+      - run: |
+          cp apps/launcher/public/{block,horizon}.svg .github/assets/banner.png site/assets/
+          cp apps/launcher/app-icon.svg site/assets/icon.svg
+          mkdir site/assets/client
+          for name in embers neon void ice; do
+            cp client/core/src/main/resources/assets/veyra/photos/$name/0.jpg site/assets/client/$name.jpg
+          done
       # A page whose button leads nowhere is not published. If this fails, publish the release and run it again.
       - run: curl -fsSIL -o /dev/null https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-setup.exe
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

@@ -20,7 +20,7 @@ public final class Clean extends Live {
     private final Level particles = has(new Level("particles", 100, 0, 100, 5, " %"));
 
     public Clean() {
-        super("clean", Icon.CLEAN, Category.SCREEN);
+        super("clean", Icon.CLEAN, Category.CAMERA);
     }
 
     public boolean fire() {

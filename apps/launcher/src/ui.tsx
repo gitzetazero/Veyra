@@ -37,6 +37,10 @@ export function useSourceName(): (source: Source) => string {
   return (source) => (source === 'official' ? t('game.official') : SOURCE_NAMES[source]);
 }
 
+/** Who makes it and, for VEYRA, which version of the client it is. */
+export const sourceOf = ({ source, client }: Game, sourceName: (source: Source) => string) =>
+  client ? `${sourceName(source)} ${client}` : sourceName(source);
+
 interface SwitchProps {
   label: string;
   checked: boolean;

@@ -107,6 +107,13 @@ impl Accounts {
         Ok(())
     }
 
+    /// Changes the face of an account that has another skin now. It is fine if the account is gone.
+    pub fn set_face(&mut self, id: &str, face: Option<String>) {
+        if let Some(account) = self.list.iter_mut().find(|a| a.id == id) {
+            account.face = face;
+        }
+    }
+
     pub fn select(&mut self, id: &str) -> Result<(), AccountError> {
         self.active = self.position(id).ok_or(AccountError::Unknown)?;
         Ok(())

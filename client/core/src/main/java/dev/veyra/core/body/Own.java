@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.veyra.core.body;
 
+import dev.veyra.core.link.Worn;
 import dev.veyra.core.menu.Person;
 import dev.veyra.core.modules.Module;
 import dev.veyra.core.modules.Modules;
@@ -29,6 +30,7 @@ public final class Own {
             }
             return;
         }
+        Worn.dress(state);
         if (shows(Modules.LOOKS, state)) {
             Modules.LOOKS.dress(state);
         }

@@ -3,9 +3,11 @@ package dev.veyra.core.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.veyra.core.Named;
 import dev.veyra.core.menu.Opening;
-import dev.veyra.core.menu.Person;
 import dev.veyra.core.menu.Quiet;
+import dev.veyra.core.menu.Stage;
+import dev.veyra.core.screen.Chip;
 import dev.veyra.core.ui.Logo;
 import dev.veyra.core.ui.Motion;
 import dev.veyra.core.ui.Scene;
@@ -21,11 +23,11 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(TitleScreen.class)
@@ -36,9 +38,6 @@ abstract class TitleScreenMixin extends Screen {
 
     @Unique
     private static final int veyra$LOGO = 34;
-
-    @Unique
-    private @Nullable Person veyra$person;
 
     /** When this screen was seen, and whether it was the first time that the game showed it. */
     @Unique
@@ -57,9 +56,7 @@ abstract class TitleScreenMixin extends Screen {
     /** Options and quit come right after the ways to play, and the small buttons are last. */
     @Inject(method = "init", at = @At("RETURN"))
     private void veyra$arrange(CallbackInfo info) {
-        if (veyra$person == null) {
-            veyra$person = new Person(minecraft);
-        }
+        addRenderableWidget(Chip.corner(this));
         for (GuiEventListener child : children()) {
             if (!(child instanceof AbstractWidget widget) || !(child instanceof Quiet quiet)) {
                 continue;
@@ -73,7 +70,7 @@ abstract class TitleScreenMixin extends Screen {
         }
     }
 
-    /** The buttons arrive one after another, and the player rises beside them. */
+    /** The buttons arrive one after another, and the player comes beside them once it is seen. */
     @WrapOperation(
             method = "extractRenderState",
             at =
@@ -93,9 +90,8 @@ abstract class TitleScreenMixin extends Screen {
             veyra$since = 0;
         }
         veyra$millis = veyra$first || Scene.since() == 0 ? millis : millis + 60_000;
-        float person = Motion.ease((millis - (veyra$first ? 700 : 0)) / (veyra$first ? 1300F : 450F));
-        if (veyra$person != null && person > 0) {
-            veyra$person.draw(graphics, width, height, person);
+        if (Scene.since() != 0) {
+            Stage.draw(graphics, width, height);
         }
         int place = 0;
         for (GuiEventListener child : children()) {
@@ -128,6 +124,18 @@ abstract class TitleScreenMixin extends Screen {
             LogoRenderer logo, GuiGraphicsExtractor graphics, int wide, float visible, Operation<Void> draw) {
         int buttons = height / 4 + 48;
         Logo.draw(graphics, width / 2, buttons / 2 + 6, veyra$LOGO, veyra$millis - 250);
+    }
+
+    /** What is played and with which version, in the corner. */
+    @ModifyArg(
+            method = "extractRenderState",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V"))
+    private String veyra$version(String game) {
+        return Named.whole();
     }
 
     /** VEYRA's logo goes without the yellow joke. */

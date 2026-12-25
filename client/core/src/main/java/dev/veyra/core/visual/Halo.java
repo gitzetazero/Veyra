@@ -78,9 +78,9 @@ public final class Halo extends Visual {
         float now = view.now();
         switch (shape.index()) {
             case 0 -> {
-                float lean = 0.10F;
+                float lean = 0.24F;
                 float turn = now * 0.7F;
-                float wide = 0.46F * big;
+                float wide = 0.52F * big;
                 glow.flat(
                         Glow.Shape.RING,
                         x,

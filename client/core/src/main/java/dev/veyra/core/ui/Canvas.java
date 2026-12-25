@@ -80,8 +80,8 @@ public final class Canvas {
 
     /** A rectangle with round corners. `radius` is in units and one of those in {@link Atlas}. */
     public void round(int x, int y, int width, int height, int radius, int color) {
-        int r = px(radius);
-        Atlas.Spot disc = atlas.disc(r);
+        Atlas.Spot disc = atlas.disc(px(radius));
+        int r = disc.size() / 2;
         int tint = faded(color);
         int right = x + width - r;
         int bottom = y + height - r;
@@ -105,8 +105,8 @@ public final class Canvas {
 
     /** With round corners and from one colour at the top to another at the bottom. */
     public void round(int x, int y, int width, int height, int radius, int above, int below) {
-        int r = px(radius);
-        Atlas.Spot disc = atlas.disc(r);
+        Atlas.Spot disc = atlas.disc(px(radius));
+        int r = disc.size() / 2;
         int first = faded(above);
         int last = faded(below);
         int right = x + width - r;
@@ -124,9 +124,42 @@ public final class Canvas {
         }
     }
 
+    /** How thick the lines around things are, in pixels. */
+    public int line() {
+        return Atlas.line(unit);
+    }
+
+    /** A line inside the edge of a round rectangle, just as thick in the corners as in the sides. */
+    public void ring(int x, int y, int width, int height, int radius, int color) {
+        ring(x, y, width, height, radius, color, color);
+    }
+
+    /** The same, from one colour at the top to another at the bottom. */
+    public void ring(int x, int y, int width, int height, int radius, int above, int below) {
+        int thick = line();
+        Atlas.Spot ring = atlas.ring(px(radius));
+        int r = ring.size() / 2;
+        int first = faded(above);
+        int last = faded(below);
+        int right = x + width - r;
+        int bottom = y + height - r;
+        corner(ring, x, y, 0, 0, r, first);
+        corner(ring, right, y, r, 0, r, first);
+        corner(ring, x, bottom, 0, r, r, last);
+        corner(ring, right, bottom, r, r, r, last);
+        graphics.fill(x + r, y, right, y + thick, first);
+        graphics.fill(x + r, y + height - thick, right, y + height, last);
+        graphics.fillGradient(x, y + r, x + thick, bottom, first, last);
+        graphics.fillGradient(x + width - thick, y + r, x + width, bottom, first, last);
+    }
+
     /** Covers the corners of a picture so that they look round. */
     public void notches(int x, int y, int width, int height, int color) {
-        Atlas.Spot notch = atlas.notch();
+        notches(x, y, width, height, 8, color);
+    }
+
+    public void notches(int x, int y, int width, int height, int radius, int color) {
+        Atlas.Spot notch = atlas.notch(px(radius));
         int r = notch.size() / 2;
         int tint = faded(color);
         corner(notch, x, y, 0, 0, r, tint);

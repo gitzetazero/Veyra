@@ -2,6 +2,8 @@
 package dev.veyra.core;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.veyra.core.link.Crew;
+import dev.veyra.core.link.Link;
 import dev.veyra.core.modules.Modules;
 import dev.veyra.core.screen.ModulesScreen;
 import net.fabricmc.api.ClientModInitializer;
@@ -44,9 +46,10 @@ public final class VeyraClient implements ClientModInitializer {
         KeyMappingHelper.registerKeyMapping(WAYPOINT);
         Modules.start(FabricLoader.getInstance().getConfigDir().resolve("veyra.json"));
         ClientTickEvents.END_CLIENT_TICK.register(VeyraClient::tick);
-        if (FabricLoader.getInstance().isModLoaded("viafabricplus")) {
+        if (OldServers.here()) {
             ClientLifecycleEvents.CLIENT_STARTED.register(client -> OldServers.start());
         }
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> Link.start(Pass.launcher()));
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Modules.save());
         String version = FabricLoader.getInstance()
                 .getModContainer(ID)
@@ -56,6 +59,7 @@ public final class VeyraClient implements ClientModInitializer {
     }
 
     private static void tick(Minecraft client) {
+        Crew.tick(client);
         while (OPEN.consumeClick()) {
             if (client.player != null && client.gui.screen() == null) {
                 client.gui.setScreen(new ModulesScreen(null));

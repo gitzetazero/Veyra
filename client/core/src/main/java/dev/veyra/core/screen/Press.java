@@ -33,6 +33,11 @@ abstract class Press extends AbstractButton {
         until = last;
     }
 
+    /** Of its corners. */
+    int radius() {
+        return 7;
+    }
+
     /** How visible it is by itself. */
     float seen() {
         return seen;
@@ -74,8 +79,8 @@ abstract class Press extends AbstractButton {
         canvas.fade(ModulesScreen.fade(Minecraft.getInstance().gui.screen()) * seen());
         if (isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard()) {
             int edge = canvas.px(2);
-            canvas.round(left - edge, top - edge, wide + 2 * edge, high + 2 * edge, 7, Colors.TEXT);
-            canvas.round(left, top, wide, high, 7, Colors.BACKGROUND);
+            canvas.round(left - edge, top - edge, wide + 2 * edge, high + 2 * edge, radius() + 2, Colors.TEXT);
+            canvas.round(left, top, wide, high, radius(), Colors.BACKGROUND);
         }
         draw(canvas);
         canvas.end();

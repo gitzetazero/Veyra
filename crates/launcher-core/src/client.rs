@@ -81,7 +81,20 @@ fn folder(folders: &Folders) -> PathBuf {
     folders.versions().join("veyra")
 }
 
-fn secret() -> Result<String> {
+/// The version of the client that the launcher carries.
+pub fn version(client: &[u8]) -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct About {
+        version: String,
+    }
+    let mut zip = ZipArchive::new(Cursor::new(client)).ok()?;
+    let about = zip.by_name("fabric.mod.json").ok()?;
+    let about: About = serde_json::from_reader(about).ok()?;
+    Some(about.version)
+}
+
+/// 32 random bytes, to be told only to the client.
+pub(crate) fn secret() -> Result<String> {
     let mut bytes = [0; 32];
     getrandom::fill(&mut bytes).map_err(|err| Error::Corrupt(err.to_string()))?;
     Ok(hex(&bytes))
@@ -121,6 +134,7 @@ mod tests {
         ])?;
 
         let built = build(&folders, &minecraft, &client)?;
+        assert_eq!(version(&client), None);
         assert_eq!(text(&built.jar, "game.class")?.as_deref(), Some("game"));
         assert_eq!(
             text(&built.jar, "fabric.mod.json")?.as_deref(),
@@ -137,6 +151,16 @@ mod tests {
         let jar = built.jar.clone();
         drop(built);
         assert!(!jar.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn knows_the_version_of_the_client() -> Result {
+        let client = zip(&[(
+            "fabric.mod.json",
+            r#"{ "id": "veyra", "version": "0.5.0" }"#,
+        )])?;
+        assert_eq!(version(&client).as_deref(), Some("0.5.0"));
         Ok(())
     }
 

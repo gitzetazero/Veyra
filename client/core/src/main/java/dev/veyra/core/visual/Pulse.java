@@ -25,7 +25,7 @@ public final class Pulse extends Module {
     private final ArrayDeque<Click> clicks = new ArrayDeque<>();
 
     public Pulse() {
-        super("pulse", Icon.PULSE, Category.SCREEN);
+        super("pulse", Icon.PULSE, Category.GAME);
     }
 
     public void click(Minecraft client) {

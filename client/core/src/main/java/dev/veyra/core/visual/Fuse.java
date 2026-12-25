@@ -35,7 +35,7 @@ public final class Fuse extends Visual {
     private final Label shown = new Label(Type.TITLE);
 
     public Fuse() {
-        super("fuse", Icon.FUSE, Category.WORLD);
+        super("fuse", Icon.FUSE, Category.COMBAT);
     }
 
     private static int color(float ticks) {

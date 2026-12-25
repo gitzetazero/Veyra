@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.veyra.test;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.veyra.core.menu.Chime;
+import dev.veyra.core.menu.Stage;
 import dev.veyra.core.modules.Preset;
 import dev.veyra.core.modules.Presets;
+import dev.veyra.core.screen.ModulesScreen;
 import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -86,6 +90,13 @@ public final class PhotosTest implements FabricClientGameTest {
             client.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
             client.options.renderDistance().set(8);
         });
+        if (WANTED.contains("readme")) {
+            context.runOnClient(client -> Stage.alone = true);
+            context.waitFor(client -> Chime.played().contains("name"), 400);
+            context.getInput().setCursorPos(960, 180);
+            context.waitTicks(10);
+            context.takeScreenshot("readme-menu");
+        }
         try (TestSingleplayerContext world = context.worldBuilder()
                 .setUseConsistentSettings(false)
                 .adjustSettings(state -> {
@@ -108,6 +119,14 @@ public final class PhotosTest implements FabricClientGameTest {
                 if (WANTED.equals("all") || List.of(WANTED.split(",")).contains(preset.id())) {
                     photograph(context, world, preset);
                 }
+            }
+            if (WANTED.contains("readme")) {
+                context.getInput().pressKey(InputConstants.KEY_RSHIFT);
+                context.waitForScreen(ModulesScreen.class);
+                Clicks.on(context, "Presets");
+                context.getInput().setCursorPos(960, 1060);
+                context.waitTicks(30);
+                context.takeScreenshot("readme-presets");
             }
         }
     }

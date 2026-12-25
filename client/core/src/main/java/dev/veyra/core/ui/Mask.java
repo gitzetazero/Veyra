@@ -20,6 +20,20 @@ record Mask(int size, float[] cover) {
         return new Mask(size, cover);
     }
 
+    /** The line around a disc, inside it. */
+    static Mask ring(int radius, int line) {
+        int size = radius * 2;
+        float[] cover = new float[size * size];
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                double away = Math.hypot(x + 0.5 - radius, y + 0.5 - radius);
+                cover[y * size + x] =
+                        (float) (Math.clamp(radius - away + 0.5, 0, 1) - Math.clamp(radius - line - away + 0.5, 0, 1));
+            }
+        }
+        return new Mask(size, cover);
+    }
+
     /** What this one leaves uncovered. */
     Mask opposite() {
         float[] rest = new float[cover.length];

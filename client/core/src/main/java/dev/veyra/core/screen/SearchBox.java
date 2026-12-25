@@ -56,8 +56,8 @@ final class SearchBox extends EditBox {
         Canvas canvas = Canvas.begin(graphics);
         canvas.fade(ModulesScreen.fade(Minecraft.getInstance().gui.screen()));
         busy.go(isFocused() || isHovered());
-        canvas.round(left, top, wide, high, 7, Colors.mix(Colors.LINE, Colors.OFF, busy.smooth()));
-        canvas.round(left + 1, top + 1, wide - 2, high - 2, 7, Colors.ROW);
+        canvas.round(left, top, wide, high, 7, Colors.ROW);
+        canvas.ring(left, top, wide, high, 7, Colors.mix(Colors.LINE, Colors.OFF, busy.smooth()));
         int middle = top + high / 2;
         canvas.icon(Icon.SEARCH, left + canvas.px(10), middle - canvas.px(18) / 2, Colors.MUTED);
         int text = left + canvas.px(36);

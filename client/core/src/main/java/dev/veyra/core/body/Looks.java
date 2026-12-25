@@ -91,6 +91,11 @@ public final class Looks extends Module {
         return new ClientAsset.ResourceTexture(id, id);
     }
 
+    /** A skin as they are now, whatever it was. */
+    public static NativeImage modern(NativeImage image) {
+        return image.getWidth() == 2 * image.getHeight() ? whole(image) : image;
+    }
+
     private static NativeImage whole(NativeImage old) {
         int unit = old.getWidth() / SIDE;
         NativeImage image = new NativeImage(old.getWidth(), old.getWidth(), true);

@@ -66,8 +66,8 @@ final class MoveScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         Canvas canvas = Canvas.begin(graphics);
         int high = canvas.px(HIGH);
-        canvas.round(left - 1, top - 1, wide + 2, high + 2, 10, Colors.EDGE);
         canvas.round(left, top, wide, high, 10, Colors.BACKGROUND);
+        canvas.ring(left, top, wide, high, 10, Colors.EDGE);
         canvas.text(help, left + canvas.px(20), top + high / 2, Colors.TEXT);
         canvas.end();
         super.extractRenderState(graphics);

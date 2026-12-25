@@ -116,6 +116,11 @@ final class Card extends Press {
     }
 
     @Override
+    int radius() {
+        return 10;
+    }
+
+    @Override
     float seen() {
         return shown.smooth();
     }
@@ -132,27 +137,28 @@ final class Card extends Press {
         int two = tint == null ? Colors.KNOB : tint.at(1);
 
         int edge = Colors.mix(Colors.mix(Colors.LINE, Colors.EDGE, Math.max(hover, lit)), one, 0.7F * chosen.smooth());
-        canvas.round(left, top, wide, high, 10, edge);
         int body = Colors.mix(Colors.ROW, Colors.RAISED, Math.min(1, 0.55F * hover + 0.75F * lit));
-        canvas.round(left + 1, top + 1, wide - 2, high - 2, 10, body);
+        canvas.round(left, top, wide, high, 10, body);
         int cover = canvas.px(COVER);
         int coverX = left + canvas.px(SPACE);
         int coverY = top + (high - cover) / 2;
         if (tint != null && lit > 0) {
             int far = canvas.px(150);
-            canvas.only(left + 1, top + 1, wide - 2, high - 2);
-            Glow.show(
+            Glow.within(
                     canvas,
                     Glow.Shape.DISC,
                     coverX + cover / 2F - far,
                     top + high / 2F - far,
                     2 * far,
-                    2 * far,
-                    0,
+                    left,
+                    top,
+                    wide,
+                    high,
                     Glow.fade(one, 0.3F * lit),
                     Glow.fade(two, 0.3F * lit));
-            canvas.anywhere();
+            canvas.notches(left, top, wide, high, 10, Colors.BACKGROUND);
         }
+        canvas.ring(left, top, wide, high, 10, edge);
         int resting = Colors.mix(Colors.RAISED, Colors.EDGE, hover);
         canvas.round(coverX, coverY, cover, cover, 7, Colors.mix(resting, one, lit), Colors.mix(resting, two, lit));
         int inside = (cover - canvas.px(22)) / 2;
