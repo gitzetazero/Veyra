@@ -46,10 +46,11 @@ class DrawingTest {
     @Test
     void everyShapeFitsInTheImage() {
         for (float unit : Scale.STEPS) {
-            Atlas.Shelf shelf = new Atlas.Shelf();
+            Atlas.Shelf shelf = new Atlas.Shelf(Atlas.side(unit));
             for (int radius : Atlas.RADII) {
                 shelf.place(2 * Math.round(radius * unit));
             }
+            shelf.place(2 * Math.round(Atlas.NOTCH * unit));
             for (Icon icon : Icon.values()) {
                 shelf.place(Math.round(icon.side * unit));
             }

@@ -15,7 +15,9 @@ import net.minecraft.resources.Identifier;
 /** One small image with every shape of the interface, so that the game draws them all at once. */
 final class Atlas {
     static final Identifier ID = VeyraClient.id("shapes");
-    static final int SIDE = 768;
+    /** Side of the image in units of the interface. */
+    private static final int ROOM = 320;
+
     static final int[] RADII = {2, 7, 8, 10, 12};
     private static final int WHITE = 0xFFFFFF;
 
@@ -24,15 +26,19 @@ final class Atlas {
 
     private final Map<Integer, Spot> discs = new HashMap<>();
     /** The corners that a picture has to lose to look round. */
-    private static final int NOTCH = 8;
+    static final int NOTCH = 8;
 
     private final Map<Icon, Spot> icons = new EnumMap<>(Icon.class);
+    /** Side of the image in pixels. */
+    final int side;
+
     private final Spot notch;
     private final TextureResources texture;
 
     Atlas(float unit) {
         Map<Spot, Mask> placed = new LinkedHashMap<>();
-        Shelf shelf = new Shelf();
+        side = side(unit);
+        Shelf shelf = new Shelf(side);
         for (int radius : RADII) {
             Mask mask = Mask.disc(Math.round(radius * unit));
             Spot spot = shelf.place(mask.size());
@@ -48,11 +54,15 @@ final class Atlas {
             icons.put(icon, spot);
             placed.put(spot, mask);
         }
-        try (NativeImage image = new NativeImage(SIDE, SIDE, true)) {
+        try (NativeImage image = new NativeImage(side, side, true)) {
             placed.forEach((spot, mask) -> paint(image, spot, mask));
             texture = TextureResources.from2dImage(ID::toString, image);
         }
         Minecraft.getInstance().getTextureManager().registerProvider(ID, new ExternalTextureProvider(texture));
+    }
+
+    static int side(float unit) {
+        return Math.round(ROOM * unit);
     }
 
     Spot disc(int radius) {
@@ -85,17 +95,22 @@ final class Atlas {
 
     /** Puts squares side by side, in rows. */
     static final class Shelf {
+        private final int side;
         private int x;
         private int y;
         private int tallest;
 
+        Shelf(int side) {
+            this.side = side;
+        }
+
         Spot place(int size) {
-            if (x + size > SIDE) {
+            if (x + size > side) {
                 x = 0;
                 y += tallest + 1;
                 tallest = 0;
             }
-            if (y + size > SIDE) {
+            if (y + size > side) {
                 throw new IllegalStateException("The shapes do not fit");
             }
             Spot spot = new Spot(x, y, size);

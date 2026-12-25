@@ -174,7 +174,7 @@ public final class Canvas {
     }
 
     private void image(int u, int v, int size, int x, int y, int color) {
-        graphics.blit(GuiPipeline.TEXTURED, Atlas.ID, x, y, u, v, size, size, Atlas.SIDE, Atlas.SIDE, color);
+        graphics.blit(GuiPipeline.TEXTURED, Atlas.ID, x, y, u, v, size, size, atlas.side, atlas.side, color);
     }
 
     private int faded(int color) {
