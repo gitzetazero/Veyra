@@ -16,7 +16,7 @@ import {
 import { useI18n } from '../i18n';
 import { CloseIcon, PlusIcon, SearchIcon } from '../icons';
 import { transition } from '../transition';
-import { Cover, MemorySelect, Option, Progress, Switch, useProgressText, useSourceName } from '../ui';
+import { Cover, MemorySelect, Option, Progress, Switch, useProgressText, useSourceName, versionsOf } from '../ui';
 import { ConfirmDialog } from './ConfirmDialog';
 import { RowText } from './Library';
 
@@ -59,7 +59,7 @@ export function GameView({ game, dispatch, onFailed, onNotice }: Props) {
 
   const about = [
     sourceName(game.source),
-    !picksVersion && game.minecraft && `Minecraft ${game.minecraft}`,
+    !picksVersion && game.minecraft && `Minecraft ${versionsOf(game)}`,
     game.loader && LOADER_NAMES[game.loader.kind],
   ];
 

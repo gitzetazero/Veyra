@@ -3,6 +3,7 @@
 #![deny(unsafe_code)]
 
 pub mod accounts;
+pub mod client;
 pub mod error;
 pub mod files;
 pub mod horizon;

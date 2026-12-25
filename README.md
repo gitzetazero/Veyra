@@ -11,7 +11,7 @@
 
 ## What you can play
 
-- **VEYRA**, the official version: Minecraft 26.4.1 with Fabric and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). It is installed by itself the first time you open Veyra.
+- **VEYRA**, the official version: Minecraft 26.4.1 with Fabric and mods that make it run faster (Sodium, Lithium, Iris, FerriteCore, EntityCulling and ImmediatelyFast). It joins servers of older versions too, and plays there as they did: on a 1.8 server you hit without waiting (thanks to ViaFabricPlus). It is installed by itself the first time you open Veyra.
 - **Minecraft** on its own, from 1.7.10 to the newest version.
 - **Modpacks from Modrinth**: search, paste a link or open a `.mrpack` file. Fabric, Quilt, Forge and NeoForge.
 - **[Horizon](https://playhorizon.dev)**, Minecraft rewritten in Rust by the Horizon Team. It is not installed unless you want it.
@@ -20,6 +20,27 @@
   <img src=".github/assets/mods.png" width="49%" alt="The page of an instance: a large Play button and its mods, each with a switch.">
   <img src=".github/assets/options.png" width="49%" alt="The options of an instance: Minecraft version, memory, folder, duplicate and remove.">
 </p>
+
+## The VEYRA client
+
+<img src=".github/assets/client-menu.jpg" alt="The main menu of the VEYRA client in Spanish: an aurora over a lake at night, the buttons in the middle and the player on the right.">
+
+VEYRA has its own client, with 68 modules that you turn on and off in a panel (right Shift):
+
+- **Visuals**: skies, water and weather, wings, auras, capes, hats, pets, trails, hits, swords, totems and looks for the whole picture, each with its colours and options.
+- **Presets**: twelve sets of visuals that go well together, with photos, to start from.
+- **While playing**: FPS, keys, clicks, armour, ping, coordinates, waypoints, crosshair and zoom.
+
+None of it is a cheat. Each server has its own rules about mods, so read them before you join.
+
+<p align="center">
+  <img src="client/core/src/main/resources/assets/veyra/photos/embers/0.jpg" width="49%" alt="Wings of fire under a burning sky.">
+  <img src="client/core/src/main/resources/assets/veyra/photos/neon/0.jpg" width="49%" alt="A ground of pink neon lines between dark towers at night.">
+  <img src="client/core/src/main/resources/assets/veyra/photos/void/0.jpg" width="49%" alt="A player made of a violet galaxy, under a sky of the same colour.">
+  <img src="client/core/src/main/resources/assets/veyra/photos/ice/0.jpg" width="49%" alt="A world of ice and snow in blue light.">
+</p>
+
+<img src=".github/assets/client-presets.jpg" alt="The panel of the client in Spanish, with the list of presets and their photos.">
 
 ## What it takes care of
 
@@ -37,11 +58,11 @@ Everything is done in Rust; the window is [Tauri](https://tauri.app) with a smal
 |---|---|---|
 | `crates/launcher-core/` | What the launcher does: downloads, Java, loaders, mods, accounts, starting games | GPL-3.0-only |
 | `apps/launcher/` | The desktop app: Tauri in `src-tauri/`, UI in `src/` | GPL-3.0-only |
-| `client/` | The VEYRA mod (Java). It does nothing visible yet | GPL-3.0-only; `client/api` Apache-2.0 |
+| `client/` | The VEYRA client (Java): the modules, what they show while playing and the look of the game's menus | GPL-3.0-only; `client/api` Apache-2.0 |
 
 ## Building
 
-You need Rust (the version in `rust-toolchain.toml`), Node.js LTS and pnpm. The VEYRA mod also needs JDK 25.
+You need Rust (the version in `rust-toolchain.toml`), Node.js LTS and pnpm. The VEYRA client also needs JDK 25.
 
 ```bash
 cargo test

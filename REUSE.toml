@@ -39,9 +39,9 @@ precedence = "override"
 SPDX-FileCopyrightText = "Horizon Team and contributors"
 SPDX-License-Identifier = "LGPL-3.0-or-later"
 
-# The page's font.
+# The font of the page and of the game.
 [[annotations]]
-path = "site/assets/figtree.woff2"
+path = ["site/assets/figtree.woff2", "client/core/src/main/resources/assets/veyra/font/*.ttf"]
 precedence = "override"
 SPDX-FileCopyrightText = "2022 The Figtree Project Authors"
 SPDX-License-Identifier = "OFL-1.1"

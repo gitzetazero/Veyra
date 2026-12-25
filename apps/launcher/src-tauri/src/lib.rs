@@ -18,6 +18,9 @@ use veyra_launcher_core::{
     settings::Settings,
 };
 
+/// The VEYRA client. Builds without it start the game as it is.
+const CLIENT: Option<&[u8]> = include!(concat!(env!("OUT_DIR"), "/client.rs"));
+
 /// VEYRA's id as a Microsoft application. It is public: every sign-in shows it.
 const CLIENT_ID: &str = match option_env!("VEYRA_MSA_CLIENT_ID") {
     Some(id) => id,
@@ -166,7 +169,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            let own_mod = app.path().resolve("veyra.jar", BaseDirectory::Resource)?;
+            // Before 0.4.0 the client was a file next to the launcher. It is fine if it is not there.
+            let _ = std::fs::remove_file(app.path().resolve("veyra.jar", BaseDirectory::Resource)?);
             let setup = Setup {
                 // `VEYRA_HOME` keeps everything in another folder, for example to try things out.
                 root: match std::env::var_os("VEYRA_HOME") {
@@ -174,7 +178,7 @@ pub fn run() {
                     None => app.path().app_local_data_dir()?,
                 },
                 client_id: CLIENT_ID,
-                own_mod: Some(own_mod).filter(|jar| jar.exists()),
+                client: CLIENT,
                 vault: "dev.veyra.launcher",
             };
             let handle = app.handle().clone();

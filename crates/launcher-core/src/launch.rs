@@ -4,6 +4,7 @@
 use std::{
     collections::HashSet,
     fs,
+    io::Write,
     path::Path,
     process::{Child, Command, Stdio},
 };
@@ -11,6 +12,7 @@ use std::{
 use md5::Digest;
 
 use crate::{
+    client::Built,
     error::{Error, Result},
     files::{self, Folders},
     loader::hide_console,
@@ -43,6 +45,8 @@ impl Player {
 }
 
 pub struct Session<'a> {
+    /// Minecraft with VEYRA inside, to play it instead of the original.
+    pub client: Option<&'a Built>,
     pub folder: &'a Path,
     pub player: &'a Player,
     pub client_id: &'a str,
@@ -67,8 +71,13 @@ pub fn arguments(
     session: &Session<'_>,
 ) -> Result<Vec<String>> {
     let text = |path: &Path| path.display().to_string();
-    let classpath =
-        std::env::join_paths(version.classpath(folders)?).map_err(Error::format("classpath"))?;
+    let mut classpath = version.classpath(folders)?;
+    if let Some(built) = session.client {
+        // The game itself is always the last one.
+        classpath.pop();
+        classpath.push(built.jar.clone());
+    }
+    let classpath = std::env::join_paths(classpath).map_err(Error::format("classpath"))?;
     let classpath = classpath.to_string_lossy().into_owned();
     let player = session.player;
     let online = !player.token.is_empty();
@@ -139,6 +148,10 @@ pub fn arguments(
     if let Some((path, logging)) = version.log_config(folders) {
         list.push(logging.argument.replace("${path}", &text(&path)));
     }
+    if let Some(built) = session.client {
+        // Fabric only looks for what it has to start in the places it is told.
+        list.push(format!("-Dfabric.addMods={}", text(&built.jar)));
+    }
     list.push(version.main_class.clone());
     match &version.minecraft_arguments {
         Some(old) => list.extend(old.split_whitespace().map(Into::into)),
@@ -171,7 +184,11 @@ pub fn start(folders: &Folders, version: &Version, session: &Session<'_>) -> Res
     command
         .args(arguments(folders, version, session)?)
         .current_dir(folder)
-        .stdin(Stdio::null())
+        .stdin(if session.client.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(output)
         .stderr(errors);
     // Settings for other Java programs would change how the game runs.
@@ -184,7 +201,12 @@ pub fn start(folders: &Folders, version: &Version, session: &Session<'_>) -> Res
         command.env_remove(name);
     }
     hide_console(&mut command);
-    command.spawn().map_err(Error::disk(&java))
+    let mut child = command.spawn().map_err(Error::disk(&java))?;
+    if let (Some(built), Some(mut input)) = (session.client, child.stdin.take()) {
+        // Other programs can see what a game is started with, but not this. If it cannot be written the game has closed.
+        let _ = writeln!(input, "{}", built.pass);
+    }
+    Ok(child)
 }
 
 /// Asks the game to close, as its window's close button does, so that it saves the world first.
@@ -251,6 +273,7 @@ mod tests {
     fn run(version: &Version, world: Option<&str>) -> Result<String> {
         let player = Player::offline("Steve");
         let session = Session {
+            client: None,
             folder: Path::new("game"),
             player: &player,
             client_id: "id",

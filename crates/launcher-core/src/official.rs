@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The official VEYRA game: one Minecraft version with Fabric, the VEYRA mod and mods that make it run faster.
+//! The official VEYRA game: one Minecraft version with VEYRA inside, Fabric and mods that make it run faster.
 //! The exact files are listed in `official.json` and come from their authors' pages on Modrinth.
 
 use std::path::Path;
@@ -15,9 +15,9 @@ use crate::{
 };
 
 pub const MINECRAFT: &str = "26.4.1";
+/// ViaFabricPlus goes further back, but this is what VEYRA checks.
+pub const SERVERS_SINCE: &str = "1.8.8";
 const FABRIC: &str = "0.20.1";
-/// Name of the VEYRA mod among the game's mods.
-const OWN_MOD: &str = "veyra.jar";
 
 #[derive(Deserialize)]
 struct Listed {
@@ -29,6 +29,7 @@ struct Listed {
 
 pub fn game(memory_gb: u8) -> Game {
     let mut game = Game::new(OFFICIAL_ID, "VEYRA", Source::Official, memory_gb);
+    game.servers_since = Some(SERVERS_SINCE);
     pin(&mut game);
     game
 }
@@ -66,21 +67,9 @@ fn title(file: &str) -> &str {
     version.map_or(file, |(dash, _)| &file[..dash])
 }
 
-/// Puts the VEYRA mod that comes with the launcher in place, removes mods that older launchers put there and are no
-/// longer part of VEYRA, and returns what is there now.
-pub fn finish(mods: &Path, own_mod: Option<&Path>, before: &[String]) -> Result<Vec<String>> {
-    let mut now: Vec<String> = list()?.into_iter().map(|item| item.file).collect();
-    if let Some(jar) = own_mod {
-        let bytes = std::fs::read(jar).map_err(Error::disk(jar))?;
-        let off = mods.join(format!("{OWN_MOD}{}", crate::mods::OFF));
-        let path = if off.exists() {
-            off
-        } else {
-            mods.join(OWN_MOD)
-        };
-        files::write(&path, &bytes)?;
-        now.push(OWN_MOD.into());
-    }
+/// Removes mods that older launchers put there and are no longer part of VEYRA, and returns what is there now.
+pub fn finish(mods: &Path, before: &[String]) -> Result<Vec<String>> {
+    let now: Vec<String> = list()?.into_iter().map(|item| item.file).collect();
     for old in before.iter().filter(|name| !now.contains(name)) {
         for name in [old.clone(), format!("{old}{}", crate::mods::OFF)] {
             // Fine if it is already gone.
@@ -101,22 +90,16 @@ mod tests {
     #[test]
     fn mods_that_are_no_longer_part_of_it_go_away_and_the_rest_stay() -> Result {
         let temp = files::testing::TempFolder::new("official");
-        let own = temp.0.join("own.jar");
         let mods = temp.0.join("mods");
-        for (path, text) in [
-            (&own, "new"),
-            (&mods.join("old.jar"), ""),
-            (&mods.join("mine.jar"), ""),
-        ] {
-            files::write(path, text.as_bytes())?;
+        // VEYRA itself was a mod before 0.4.0.
+        for name in ["veyra.jar", "old.jar.disabled", "mine.jar"] {
+            files::write(&mods.join(name), b"")?;
         }
-        files::write(&mods.join("veyra.jar.disabled"), b"old")?;
-        let now = finish(&mods, Some(&own), &["old.jar".into(), "gone.jar".into()])?;
-        assert!(now.iter().any(|n| n == "veyra.jar") && now.len() > 5);
-        assert!(!mods.join("old.jar").exists() && mods.join("mine.jar").exists());
-        assert!(!mods.join("veyra.jar").exists());
-        let bytes = std::fs::read(mods.join("veyra.jar.disabled")).unwrap_or_default();
-        assert_eq!(bytes, b"new");
+        let before = ["veyra.jar", "old.jar", "gone.jar"].map(String::from);
+        let now = finish(&mods, &before)?;
+        assert!(now.len() > 5 && now.iter().all(|name| !before.contains(name)));
+        assert!(!mods.join("veyra.jar").exists() && !mods.join("old.jar.disabled").exists());
+        assert!(mods.join("mine.jar").exists());
         Ok(())
     }
 

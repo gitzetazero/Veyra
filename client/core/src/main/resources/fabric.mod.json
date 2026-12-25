@@ -3,13 +3,21 @@
   "id": "veyra",
   "version": "${version}",
   "name": "VEYRA",
-  "description": "VEYRA client core: module system, HUD and settings.",
+  "description": "The VEYRA client: modules, their screens and what they show while playing.",
   "license": "GPL-3.0-only",
   "contact": {},
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.veyra.core.VeyraClient"]
+    "client": [
+      "dev.veyra.core.VeyraClient"
+    ],
+    "preLaunch": [
+      "dev.veyra.core.Pass"
+    ]
   },
+  "mixins": [
+    "veyra.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~26.4.1",

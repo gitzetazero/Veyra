@@ -8,6 +8,7 @@ coverage/
 client/**/build/
 client/.gradle/
 client/run/
+client/**/logs/
 .gradle/
 
 # Credentials — never commit
@@ -33,3 +34,6 @@ Thumbs.db
 
 # Tauri generated schemas
 apps/launcher/src-tauri/gen/
+
+# The VEYRA client, which the release puts inside the launcher
+apps/launcher/src-tauri/veyra.jar

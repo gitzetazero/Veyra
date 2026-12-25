@@ -71,6 +71,9 @@ pub struct Game {
     /// Minecraft version. Empty until known.
     #[serde(default)]
     pub minecraft: String,
+    /// The oldest version whose servers it can join, when that is not only its own.
+    #[serde(skip_deserializing)]
+    pub servers_since: Option<&'static str>,
     #[serde(default)]
     pub loader: Option<Loader>,
     pub memory_gb: u8,
@@ -99,6 +102,7 @@ impl Game {
             project: None,
             cover: None,
             minecraft: String::new(),
+            servers_since: None,
             loader: None,
             memory_gb,
             installed: false,
@@ -133,7 +137,10 @@ impl Library {
         for mut game in saved {
             game.status = game.idle();
             match games.iter_mut().find(|g| g.id == game.id) {
-                Some(known) => *known = game,
+                Some(known) => {
+                    game.servers_since = known.servers_since;
+                    *known = game;
+                }
                 None => games.push(game),
             }
         }
@@ -266,10 +273,13 @@ mod tests {
     fn the_official_game_is_always_first_and_never_removed_or_duplicated() {
         let mut saved = game(OFFICIAL_ID, Source::Official);
         saved.memory_gb = 9;
-        let fresh = Game::new(OFFICIAL_ID, "VEYRA", Source::Official, 4);
+        let fresh = crate::official::game(4);
         let mut lib = Library::new(vec![game("a", Source::Modrinth), saved], vec![fresh]);
         assert_eq!(names(&lib), [OFFICIAL_ID, "a"]);
         assert_eq!(lib.games().first().map(|g| g.memory_gb), Some(9));
+        // Launchers before 0.4.0 did not know it.
+        let since = lib.games().first().and_then(|g| g.servers_since);
+        assert_eq!(since, Some(crate::official::SERVERS_SINCE));
         assert!(lib.remove(OFFICIAL_ID).is_err());
         assert!(lib.copy_of(OFFICIAL_ID).is_err());
     }

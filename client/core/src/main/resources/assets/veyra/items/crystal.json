@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "veyra:item/crystal",
+    "tints": [
+      {
+        "type": "veyra:tint",
+        "place": 0
+      },
+      {
+        "type": "veyra:tint",
+        "place": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.veyra.core.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["AbstractButtonMixin", "AbstractSelectionListMixin", "AbstractSliderButtonMixin", "AvatarRendererMixin", "BlockStateBaseMixin", "CameraMixin", "ChatComponentMixin", "ClientClockInstanceMixin", "ClientPacketListenerMixin", "CubeDeformationAccessor", "EndCrystalRendererMixin", "FirstPersonHandsAndItemsRendererMixin", "FogRendererMixin", "FontMixin", "GameRendererMixin", "GlobalSettingsUniformMixin", "GuiGraphicsExtractorMixin", "GuiMixin", "GuiTextRenderStateMixin", "HeaderAndFooterLayoutMixin", "HudMixin", "HumanoidModelMixin", "ItemEntityRendererMixin", "ItemFrameRendererMixin", "ItemModelResolverMixin", "ItemTintSourcesMixin", "LevelRendererMixin", "LightmapRenderStateExtractorMixin", "LivingEntityRendererMixin", "MenuTabBarMixin", "MenuTabButtonMixin", "ModPackMixin", "MouseHandlerMixin", "OverlayTextureMixin", "PackSelectionScreenMixin", "ParticleEngineMixin", "PauseScreenMixin", "PlayerModelMixin", "PreparedTextMixin", "ScreenEffectRendererMixin", "ScreenMixin", "SkyRendererMixin", "SmallScreenMixin", "SoundEngineMixin", "TabbedScreenMixin", "TitleScreenMixin", "TntRendererMixin", "WeatherEffectRendererMixin", "WorldSelectionListMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

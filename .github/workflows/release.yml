@@ -47,9 +47,11 @@ jobs:
         run: test "$(node -p "require('./apps/launcher/src-tauri/tauri.conf.json').version")" = "${GITHUB_REF_NAME#v}"
       - run: pnpm install --frozen-lockfile
         working-directory: apps/launcher
-      # The VEYRA mod only exists here, so it is not in the normal configuration.
-      # Neither is the signature that installed launchers ask for, which needs the private key.
-      - run: pnpm tauri build --bundles nsis --config '{"bundle":{"resources":["veyra.jar"],"createUpdaterArtifacts":true}}'
+      # The launcher takes `veyra.jar` inside while it is built.
+      # The signature that installed launchers ask for needs the private key, so it is only made here.
+      - run: test -s src-tauri/veyra.jar
+        working-directory: apps/launcher
+      - run: pnpm tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":true}}'
         working-directory: apps/launcher
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
