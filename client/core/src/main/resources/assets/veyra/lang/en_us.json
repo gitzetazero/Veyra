@@ -500,5 +500,7 @@
   "veyra.preset.candy.about": "Every colour, cat ears and lots of hearts.",
   "veyra.preset.duel": "Clean Duel",
   "veyra.preset.duel.about": "Just what a fight needs, with nothing in the way.",
+  "veyra.version.again": "This server asks for %s. Coming in again…",
+  "veyra.version.offer": "Come in with %s",
   "veyra.close": "Close"
 }

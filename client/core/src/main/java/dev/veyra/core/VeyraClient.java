@@ -44,7 +44,7 @@ public final class VeyraClient implements ClientModInitializer {
         KeyMappingHelper.registerKeyMapping(WAYPOINT);
         Modules.start(FabricLoader.getInstance().getConfigDir().resolve("veyra.json"));
         ClientTickEvents.END_CLIENT_TICK.register(VeyraClient::tick);
-        if (FabricLoader.getInstance().isModLoaded("viafabricplus")) {
+        if (OldServers.here()) {
             ClientLifecycleEvents.CLIENT_STARTED.register(client -> OldServers.start());
         }
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Modules.save());

@@ -500,5 +500,7 @@
   "veyra.preset.candy.about": "Todos los colores, orejas de gato y muchos corazones.",
   "veyra.preset.duel": "Duelo limpio",
   "veyra.preset.duel.about": "Lo justo para pelear, sin nada que te tape.",
+  "veyra.version.again": "Este servidor pide la %s. Volviendo a entrar…",
+  "veyra.version.offer": "Entrar con la %s",
   "veyra.close": "Cerrar"
 }

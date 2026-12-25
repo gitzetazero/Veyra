@@ -2,6 +2,7 @@
 package dev.veyra.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.veyra.core.screen.Again;
 import java.io.IOException;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
@@ -15,22 +16,13 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
 public final class OldServersTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (LooksTest.ONLY != null) {
+        if (LooksTest.ONLY != null && !LooksTest.ONLY.contains("servers")) {
             return;
         }
         TestInput input = context.getInput();
         context.waitForScreen(TitleScreen.class);
-        try (OldServer server = new OldServer()) {
-            context.runOnClient(client -> {
-                String address = server.address();
-                ConnectScreen.startConnecting(
-                        new TitleScreen(),
-                        client,
-                        ServerAddress.parseString(address),
-                        new ServerData("1.8", address, ServerData.Type.OTHER),
-                        false,
-                        null);
-            });
+        try (OldServer server = new OldServer(false)) {
+            enter(context, server);
             context.waitFor(client -> client.player != null
                     && client.gui.screen() == null
                     && client.level.getEntity(OldServer.ZOMBIE) != null
@@ -61,5 +53,43 @@ public final class OldServersTest implements FabricClientGameTest {
         } catch (IOException bad) {
             throw new AssertionError(bad);
         }
+        behindProxy(context);
+    }
+
+    /** The proxy takes any version, but what is behind it does not, and only says so at the door. */
+    private static void behindProxy(ClientGameTestContext context) {
+        try (OldServer server = new OldServer(true)) {
+            enter(context, server);
+            context.waitFor(client -> client.gui.screen() instanceof Again);
+            context.waitTicks(10);
+            context.takeScreenshot("version-again");
+            context.waitFor(client -> client.player != null && client.gui.screen() == null, 600);
+            Clicks.check(server.refusals.get() == 1, "one try is enough: " + server.refusals.get());
+            Clicks.check(server.spoken == 47, "it comes in with what the server asked for, not " + server.spoken);
+            context.waitTicks(20);
+            context.takeScreenshot("version-offer");
+            context.runOnClient(client -> client.player.connection.sendCommand("veyra-version"));
+            context.waitFor(client -> server.spoken == 340, 600);
+            // It was not true, so it goes back to the one that worked.
+            context.waitFor(client -> server.spoken == 47 && client.player != null && client.gui.screen() == null, 600);
+            context.runOnClient(client -> client.disconnectFromWorld(net.minecraft.network.chat.Component.empty()));
+            context.runOnClient(client -> client.gui.setScreen(new TitleScreen()));
+            context.waitForScreen(TitleScreen.class);
+        } catch (IOException bad) {
+            throw new AssertionError(bad);
+        }
+    }
+
+    private static void enter(ClientGameTestContext context, OldServer server) {
+        context.runOnClient(client -> {
+            String address = server.address();
+            ConnectScreen.startConnecting(
+                    new TitleScreen(),
+                    client,
+                    ServerAddress.parseString(address),
+                    new ServerData("1.8", address, ServerData.Type.OTHER),
+                    false,
+                    null);
+        });
     }
 }
