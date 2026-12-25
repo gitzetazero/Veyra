@@ -23,6 +23,14 @@ fabricApi {
     }
 }
 
+// Without this the title's music would start before the test can turn it off.
+tasks.named("deleteGameTestRunDir") {
+    val options = layout.buildDirectory.file("run/clientGameTest/options.txt")
+    doLast {
+        options.get().asFile.apply { parentFile.mkdirs() }.writeText("soundCategory_master:0.0\n")
+    }
+}
+
 // The game needs to be told about each size of a font. These follow `ui/Type.java` and `ui/Scale.java`; a test checks it.
 val fonts = tasks.register("fonts") {
     val folder = layout.buildDirectory.dir("fonts")
@@ -38,6 +46,21 @@ val fonts = tasks.register("fonts") {
                     mapOf("type" to "ttf", "file" to "veyra:figtree_${it}_$weight.ttf", "size" to pixels)
                 }
                 into.resolve("w${weight}_$pixels.json")
+                    .writeText(JsonOutput.toJson(mapOf("providers" to providers)))
+            }
+        }
+        // The game's own menus: a single size, as sharp as each scale of the interface allows. See `menu/Skin.java`.
+        for (weight in listOf(400, 600)) {
+            for (scale in 2..10) {
+                val providers = listOf("latin", "latin_ext").map {
+                    mapOf(
+                        "type" to "ttf",
+                        "file" to "veyra:figtree_${it}_$weight.ttf",
+                        "size" to 8.5,
+                        "oversample" to scale,
+                    )
+                } + mapOf("type" to "reference", "id" to "minecraft:default")
+                into.resolve("menu${weight}_$scale.json")
                     .writeText(JsonOutput.toJson(mapOf("providers" to providers)))
             }
         }

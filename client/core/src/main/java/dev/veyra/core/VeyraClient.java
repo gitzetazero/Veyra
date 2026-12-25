@@ -47,7 +47,7 @@ public final class VeyraClient implements ClientModInitializer {
     private static void tick(Minecraft client) {
         while (OPEN.consumeClick()) {
             if (client.player != null && client.gui.screen() == null) {
-                client.gui.setScreen(new ModulesScreen());
+                client.gui.setScreen(new ModulesScreen(null));
             }
         }
         Modules.tick(client);

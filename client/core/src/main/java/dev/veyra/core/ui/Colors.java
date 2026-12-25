@@ -16,6 +16,13 @@ public final class Colors {
     /** Behind what modules show in the game. */
     public static final int CHIP = 0x9918191B;
 
+    /** Something raised, with the mouse over it. */
+    public static final int OVER = 0xFF3E4145;
+    /** A row of a list, with the mouse over it. */
+    public static final int ROW = 0xFF26282B;
+    /** What cannot be pressed. */
+    public static final int FAINT = 0xFF6F7275;
+
     public static final int WARNING = 0xFFFF8A7A;
 
     private Colors() {}

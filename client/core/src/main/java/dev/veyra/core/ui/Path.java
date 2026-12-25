@@ -62,6 +62,19 @@ final class Path {
             case 'V' -> to(x, first + fromY);
             case 'C' ->
                 curve(first + fromX, next() + fromY, next() + fromX, next() + fromY, next() + fromX, next() + fromY);
+            case 'Q' -> {
+                float bendX = first + fromX;
+                float bendY = next() + fromY;
+                float toX = next() + fromX;
+                float toY = next() + fromY;
+                curve(
+                        x + (bendX - x) * 2 / 3,
+                        y + (bendY - y) * 2 / 3,
+                        toX + (bendX - toX) * 2 / 3,
+                        toY + (bendY - toY) * 2 / 3,
+                        toX,
+                        toY);
+            }
             case 'A' -> {
                 next();
                 next();

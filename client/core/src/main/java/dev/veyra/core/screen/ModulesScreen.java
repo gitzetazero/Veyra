@@ -33,6 +33,7 @@ public final class ModulesScreen extends Screen {
     private static final int LIST_SPACE = 8;
     private static final int LIST_TOP = 6;
 
+    private final @Nullable Screen parent;
     private final Label heading;
     private final Motion opening = new Motion(180, false);
     private final List<ModuleRow> rows = new ArrayList<>();
@@ -44,8 +45,10 @@ public final class ModulesScreen extends Screen {
     private int high;
     private int scroll;
 
-    public ModulesScreen() {
+    /** `parent` is the screen to go back to, if it is not the game. */
+    public ModulesScreen(@Nullable Screen parent) {
         super(Component.translatable("veyra.modules"));
+        this.parent = parent;
         heading = new Label(Type.TITLE, title.getString());
     }
 
@@ -65,7 +68,7 @@ public final class ModulesScreen extends Screen {
                 Icon.MOVE,
                 Component.translatable("veyra.modules.move"),
                 false,
-                () -> minecraft.gui.setScreen(new MoveScreen())));
+                () -> minecraft.gui.setScreen(new MoveScreen(parent))));
         allOff = addRenderableWidget(new TextPress(null, Component.translatable("veyra.modules.off"), false, () -> {
             Modules.ALL.forEach(module -> Modules.turn(module, false));
             refresh();
@@ -209,7 +212,12 @@ public final class ModulesScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() {
-        return false;
+        return parent != null;
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.gui.setScreen(parent);
     }
 
     private static final class CloseButton extends Press {

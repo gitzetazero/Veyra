@@ -10,8 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.sounds.SoundSource;
 
 /** Plays with the modules as a person would and keeps pictures of it. */
 public final class ModulesTest implements FabricClientGameTest {
@@ -20,6 +19,8 @@ public final class ModulesTest implements FabricClientGameTest {
         TestInput input = context.getInput();
         input.resizeWindow(1920, 1080);
         context.runOnClient(client -> {
+            // Whoever runs this is using the computer for other things.
+            client.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
             client.getLanguageManager().setSelected("es_es");
             client.options.languageCode = "es_es";
             client.reloadResourcePacks();
@@ -106,22 +107,7 @@ public final class ModulesTest implements FabricClientGameTest {
     }
 
     private static void click(ClientGameTestContext context, String name) {
-        int[] place = context.computeOnClient(client -> {
-            for (GuiEventListener child : client.gui.screen().children()) {
-                if (child instanceof AbstractWidget widget
-                        && widget.getMessage().getString().equals(name)) {
-                    return new int[] {
-                        widget.getX() + widget.getWidth() / 2,
-                        widget.getY() + widget.getHeight() / 2,
-                        client.getWindow().getGuiScale()
-                    };
-                }
-            }
-            throw new AssertionError("There is no " + name);
-        });
-        point(context.getInput(), place[0] * place[2], place[1] * place[2]);
-        context.getInput().pressMouse(1);
-        context.waitTick();
+        Clicks.on(context, name);
     }
 
     private static void point(TestInput input, int x, int y) {

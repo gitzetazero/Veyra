@@ -15,7 +15,7 @@ import net.minecraft.resources.Identifier;
 /** One small image with every shape of the interface, so that the game draws them all at once. */
 final class Atlas {
     static final Identifier ID = VeyraClient.id("shapes");
-    static final int SIDE = 512;
+    static final int SIDE = 768;
     static final int[] RADII = {2, 7, 8, 10, 12};
     private static final int WHITE = 0xFFFFFF;
 

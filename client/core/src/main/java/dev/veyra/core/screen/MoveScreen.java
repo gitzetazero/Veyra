@@ -17,6 +17,7 @@ import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 
 /** The game as it is, with every module that is on ready to be taken somewhere else. */
 final class MoveScreen extends Screen {
@@ -25,14 +26,16 @@ final class MoveScreen extends Screen {
     private static final int STEP = 4;
     private static final int HIGH = 60;
 
+    private final @Nullable Screen parent;
     private final Label help;
     private TextPress done;
     private int left;
     private int top;
     private int wide;
 
-    MoveScreen() {
+    MoveScreen(@Nullable Screen parent) {
         super(Component.translatable("veyra.modules.move"));
+        this.parent = parent;
         help = new Label(
                 Type.TEXT, Component.translatable("veyra.modules.move.about").getString());
     }
@@ -81,7 +84,7 @@ final class MoveScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(new ModulesScreen());
+        minecraft.gui.setScreen(new ModulesScreen(parent));
     }
 
     @Override

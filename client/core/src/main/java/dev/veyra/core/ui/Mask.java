@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.veyra.core.ui;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** A square drawing with smooth edges: how much of each pixel is covered, from 0 to 1. */
@@ -34,16 +35,29 @@ record Mask(int size, float[] cover) {
     /** Filled shapes. */
     static Mask shapes(int size, List<List<float[]>> shapes, float scale) {
         float[] cover = new float[size * size];
-        for (int i = 0; i < cover.length * SAMPLES * SAMPLES; i++) {
-            int sample = i % (SAMPLES * SAMPLES);
-            int pixel = i / (SAMPLES * SAMPLES);
-            float x = (pixel % size + (sample % SAMPLES + 0.5F) / SAMPLES) / scale;
-            float y = (pixel / size + (sample / SAMPLES + 0.5F) / SAMPLES) / scale;
-            if (shapes.stream().anyMatch(shape -> inside(shape, x, y))) {
-                cover[pixel] += 1F / (SAMPLES * SAMPLES);
+        fill(cover, size, shapes, scale, 1);
+        return new Mask(size, cover);
+    }
+
+    /** Adds shapes to a picture that is `wide` pixels wide. Where two of them are one inside the other there is a hole. */
+    static void fill(float[] cover, int wide, List<List<float[]>> shapes, float scale, float strength) {
+        int high = cover.length / wide;
+        float share = strength / SAMPLES;
+        for (int line = 0; line < high * SAMPLES; line++) {
+            float y = (line + 0.5F) / SAMPLES / scale;
+            double[] edges = shapes.stream()
+                    .flatMapToDouble(shape -> crossings(shape, y).stream().mapToDouble(x -> x * scale))
+                    .sorted()
+                    .toArray();
+            for (int i = 0; i + 1 < edges.length; i += 2) {
+                int row = line / SAMPLES * wide;
+                int last = Math.min(wide - 1, (int) edges[i + 1]);
+                for (int x = Math.max(0, (int) edges[i]); x <= last; x++) {
+                    double part = Math.min(x + 1, edges[i + 1]) - Math.max(x, edges[i]);
+                    cover[row + x] += (float) Math.max(0, part) * share;
+                }
             }
         }
-        return new Mask(size, cover);
     }
 
     private static double away(List<List<float[]>> lines, float x, float y) {
@@ -62,15 +76,16 @@ record Mask(int size, float[] cover) {
         return nearest;
     }
 
-    private static boolean inside(List<float[]> shape, float x, float y) {
-        boolean inside = false;
+    /** Where the edge of a closed shape is at the height `y`. */
+    private static List<Float> crossings(List<float[]> shape, float y) {
+        List<Float> found = new ArrayList<>();
         for (int i = 0; i < shape.size(); i++) {
             float[] a = shape.get(i);
             float[] b = shape.get((i + 1) % shape.size());
-            if (a[1] > y != b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) {
-                inside = !inside;
+            if (a[1] > y != b[1] > y) {
+                found.add((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]);
             }
         }
-        return inside;
+        return found;
     }
 }
