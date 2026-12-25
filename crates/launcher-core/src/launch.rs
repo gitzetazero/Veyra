@@ -53,6 +53,8 @@ pub struct Session<'a> {
     pub memory_gb: u8,
     /// Minecraft language code, if the player has chosen one.
     pub language: Option<&'a str>,
+    /// Where the client finds the launcher.
+    pub link: Option<String>,
     /// Folder of the world to enter directly.
     pub world: Option<&'a str>,
 }
@@ -204,7 +206,8 @@ pub fn start(folders: &Folders, version: &Version, session: &Session<'_>) -> Res
     let mut child = command.spawn().map_err(Error::disk(&java))?;
     if let (Some(built), Some(mut input)) = (session.client, child.stdin.take()) {
         // Other programs can see what a game is started with, but not this. If it cannot be written the game has closed.
-        let _ = writeln!(input, "{}", built.pass);
+        let link = session.link.as_deref().unwrap_or_default();
+        let _ = writeln!(input, "{} {link}", built.pass);
     }
     Ok(child)
 }
@@ -274,6 +277,7 @@ mod tests {
         let player = Player::offline("Steve");
         let session = Session {
             client: None,
+            link: None,
             folder: Path::new("game"),
             player: &player,
             client_id: "id",

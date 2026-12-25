@@ -179,6 +179,12 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+pub fn sha1_of_bytes(bytes: &[u8]) -> String {
+    let mut hasher = Hasher::sha1();
+    hasher.update(bytes);
+    hasher.hex()
+}
+
 /// SHA-1 of a file, as Modrinth identifies files.
 pub fn sha1_of(path: &Path) -> Result<String> {
     let bytes = fs::read(path).map_err(Error::disk(path))?;

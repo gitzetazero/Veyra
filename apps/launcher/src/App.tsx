@@ -8,11 +8,12 @@ import { ConfirmDialog } from './screens/ConfirmDialog';
 import { GameView } from './screens/GameView';
 import { Library, NO_SEARCH } from './screens/Library';
 import { Settings } from './screens/Settings';
+import { Wardrobe } from './screens/Wardrobe';
 import { transition } from './transition';
 import { UpdateNotice } from './UpdateNotice';
 import { WindowControls } from './WindowControls';
 
-type View = { screen: 'library' } | { screen: 'settings' } | { screen: 'game'; id: string };
+type View = { screen: 'library' } | { screen: 'settings' } | { screen: 'wardrobe' } | { screen: 'game'; id: string };
 
 export function App() {
   const { settings } = useLauncherState();
@@ -115,6 +116,7 @@ function Launcher() {
           />
         )}
         {game && <GameView key={game.id} game={game} dispatch={dispatch} onFailed={failed} onNotice={setNotice} />}
+        {screen === 'wardrobe' && <Wardrobe key={accounts.active} onFailed={failed} onNotice={setNotice} />}
         {screen === 'settings' && (
           <Settings
             settings={settings}
@@ -153,7 +155,10 @@ function Launcher() {
 
       {screen === 'library' && (
         <footer className="footer">
-          <AccountSwitcher accounts={accounts} code={state.signInCode} problem={state.signInProblem} />
+          <AccountSwitcher accounts={accounts} code={state.signInCode} problem={state.signInProblem} onDress={() => transition('open', () => {
+                lastOpened.current = null;
+                setView({ screen: 'wardrobe' });
+              })} />
           <button
             className="text-button"
             onClick={() => {

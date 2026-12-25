@@ -34,6 +34,13 @@ pub enum Error {
     Vault(String),
     #[error(transparent)]
     Account(#[from] AccountError),
+    #[error("there is no player with that name")]
+    NoPlayer,
+    /// They wear one of the skins that the game gives.
+    #[error("that player has no skin of their own")]
+    NoSkin,
+    #[error("that image is not a skin")]
+    NotSkin,
     /// The game is running or being installed.
     #[error("the game is busy")]
     Busy,
@@ -56,6 +63,7 @@ impl Error {
             Self::Cancelled => "cancelled",
             Self::Network { source, .. } => match source.as_ref() {
                 ureq::Error::StatusCode(404) => "notFound",
+                ureq::Error::StatusCode(429) => "tooMany",
                 _ => "network",
             },
             Self::Disk { .. } => "disk",
@@ -66,6 +74,9 @@ impl Error {
             Self::NotOwned => "notOwned",
             Self::Xbox(_) => "xbox",
             Self::Vault(_) => "vault",
+            Self::NoPlayer => "noPlayer",
+            Self::NoSkin => "noSkin",
+            Self::NotSkin => "notSkin",
             Self::GamesBusy => "gamesBusy",
             Self::Updating => "updating",
             Self::Account(AccountError::NeedsPremium) => "needsPremium",

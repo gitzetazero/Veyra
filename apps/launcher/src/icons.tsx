@@ -50,6 +50,7 @@ export const SettingsIcon = icon(
   </>,
 );
 export const RemoveIcon = icon(<path d="m5 5 6 6M11 5l-6 6" />);
+export const SkinIcon = icon(<path d="M5.500 2.500 1.800 4.700l1.400 2.700 1.500-.7v6.800h6.600V6.700l1.500.7 1.400-2.700-3.700-2.200c-.6 1-1.400 1.500-2.500 1.500s-1.900-.5-2.500-1.500z" />);
 export const UserIcon = icon(
   <>
     <circle cx="8" cy="5.5" r="2.6" />

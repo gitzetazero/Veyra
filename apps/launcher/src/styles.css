@@ -1281,3 +1281,86 @@ svg {
     transform: translateX(-2px);
   }
 }
+
+/* ---------- Skin and cape ---------- */
+
+.wearing {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px var(--edge) 16px;
+}
+
+/* Skins are drawn at whole multiples of their pixels. */
+.bodies {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  width: 176px;
+  height: 160px;
+}
+
+.bodies img {
+  width: 80px;
+  height: 160px;
+  image-rendering: pixelated;
+}
+
+.wearing-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.play:disabled {
+  opacity: 0.5;
+}
+
+.clothes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  padding: 4px var(--edge) 12px;
+}
+
+.cloth {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 6px 10px;
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.cloth:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.cloth[aria-pressed='true'] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.cape {
+  width: 40px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.cape-none {
+  border: 1px dashed var(--off);
+}
+
+.body {
+  width: 48px;
+  height: 96px;
+  image-rendering: pixelated;
+}
