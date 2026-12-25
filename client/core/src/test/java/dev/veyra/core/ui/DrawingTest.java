@@ -5,7 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class DrawingTest {
@@ -43,6 +50,23 @@ class DrawingTest {
         }
     }
 
+    /** A shape that is not in the image closes the game when it is drawn. */
+    @Test
+    void everyCornerThatIsDrawnExists() throws IOException {
+        Pattern round = Pattern.compile(
+                "\\.(round|ring)\\((?:[^;]*?,\\s*)(\\d+),\\s*(?:Colors|Glow|one|two|body|edge|color|0x)");
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Matcher found = round.matcher(Files.readString(file));
+                while (found.find()) {
+                    int radius = Integer.parseInt(found.group(2));
+                    int[] all = found.group(1).equals("ring") ? Atlas.EDGES : Atlas.RADII;
+                    assertTrue(IntStream.of(all).anyMatch(one -> one == radius), file + ": " + radius);
+                }
+            }
+        }
+    }
+
     @Test
     void everyShapeFitsInTheImage() {
         for (float unit : Scale.STEPS) {
@@ -50,7 +74,10 @@ class DrawingTest {
             for (int radius : Atlas.RADII) {
                 shelf.place(2 * Math.round(radius * unit));
             }
-            shelf.place(2 * Math.round(Atlas.NOTCH * unit));
+            for (int radius : Atlas.EDGES) {
+                shelf.place(2 * Math.round(radius * unit));
+                shelf.place(2 * Math.round(radius * unit));
+            }
             for (Icon icon : Icon.values()) {
                 shelf.place(Math.round(icon.side * unit));
             }
@@ -59,7 +86,7 @@ class DrawingTest {
 
     @Test
     void anArcGoesTheWayItIsAsked() {
-        List<float[]> half = Path.parse("M0 0a5 5 0 0 1 10 0").getFirst();
+        List<float[]> half = dev.veyra.core.ui.Path.parse("M0 0a5 5 0 0 1 10 0").getFirst();
         float[] middle = half.get(half.size() / 2);
         assertEquals(5, middle[0], 0.01F);
         assertEquals(-5, middle[1], 0.01F);

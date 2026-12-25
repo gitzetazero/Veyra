@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -104,30 +105,60 @@ public final class OldServers {
         Visit before = visit;
         String name = called.toString();
         if (before == null || !before.address().toString().equals(name) || before.server() != server) {
-            visit = new Visit(called, server, ConcurrentHashMap.newKeySet());
+            // Somebody who has chosen a version wants that one.
+            visit = ViaFabricPlus.api().protocolTranslation().serverVersion(server) != null
+                    ? null
+                    : new Visit(called, server, ConcurrentHashMap.newKeySet());
         }
+        ProtocolVersion wanted = ViaFabricPlus.api().protocolTranslation().serverVersion(server);
         Integer learned = LEARNED.get(name);
-        int found = learned != null
-                ? learned
-                : ServerVersion.find(
-                        known(),
-                        own().getOriginalVersion(),
-                        number -> ServerVersion.ask(address, called.getHost(), called.getPort(), number));
+        int found = wanted != null
+                ? wanted.getOriginalVersion()
+                : learned != null
+                        ? learned
+                        : ServerVersion.find(
+                                known(),
+                                own().getOriginalVersion(),
+                                number -> ServerVersion.ask(address, called.getHost(), called.getPort(), number));
         ProtocolVersion version = ProtocolVersion.getProtocol(VersionType.RELEASE, found);
         VeyraClient.LOG.info("The server speaks {}", version.getName());
-        // One that was chosen by hand, from before VEYRA did this.
-        ViaFabricPlus.api().protocolTranslation().setServerVersion(server, null);
         spoken = found;
         offered = null;
         speak(version);
     }
 
-    private static List<ServerVersion.Known> known() {
+    /** The names of every version that can be chosen for a server, the newest first. */
+    public static List<String> names() {
+        return versions().map(ProtocolVersion::getName).toList();
+    }
+
+    /** What the player has chosen for a server, or nothing if VEYRA finds it out. */
+    public static @Nullable String chosen(ServerData server) {
+        ProtocolVersion version = ViaFabricPlus.api().protocolTranslation().serverVersion(server);
+        return version == null ? null : version.getName();
+    }
+
+    public static void choose(ServerData server, @Nullable String name) {
+        ViaFabricPlus.api()
+                .protocolTranslation()
+                .setServerVersion(
+                        server,
+                        versions()
+                                .filter(version -> version.getName().equals(name))
+                                .findFirst()
+                                .orElse(null));
+    }
+
+    private static Stream<ProtocolVersion> versions() {
         return ProtocolVersion.getReversedProtocols().stream()
                 .filter(version -> version.getVersionType() == VersionType.RELEASE
                         && version.isKnown()
                         && version.getOriginalVersion() >= FIRST
-                        && version.olderThanOrEqualTo(own()))
+                        && version.olderThanOrEqualTo(own()));
+    }
+
+    private static List<ServerVersion.Known> known() {
+        return versions()
                 .map(version -> new ServerVersion.Known(
                         version.getOriginalVersion(), List.copyOf(version.getIncludedVersions())))
                 .toList();

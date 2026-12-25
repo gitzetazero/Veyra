@@ -94,15 +94,15 @@ public final class Weather extends Visual {
         }
         switch (style.index()) {
             case 0 -> meteors(glow, view);
-            case 1 -> fall(glow, view, level, Glow.Shape.SPARKLE, 420, 0.7F, 0.16F, 0.9F);
+            case 1 -> fall(glow, view, level, Glow.Shape.SPARKLE, 520, 0.7F, 0.24F, 0.9F);
             case 2 -> rain(glow, view, level);
-            case 3 -> fall(glow, view, level, Glow.Shape.DISC, 900, 1.5F, 0.085F, 0.6F);
+            case 3 -> fall(glow, view, level, Glow.Shape.DISC, 1100, 1.5F, 0.13F, 0.6F);
             default -> {}
         }
     }
 
     private void meteors(Glow glow, View view) {
-        int count = Math.round(40 * amount.part());
+        int count = Math.round(56 * amount.part());
         for (int i = 0; i < count; i++) {
             float lap = 2.4F + 3.2F * Mth.frac(i * 0.618034F);
             float time = view.now() / lap + i * 0.377F;
@@ -123,7 +123,7 @@ public final class Weather extends Visual {
             float dy = -17 - 8 * b;
             float dz = 14 * (c - 0.3F);
             float much = Mth.sin(gone * Mth.PI);
-            float tail = 0.34F * (0.3F + much);
+            float tail = 0.55F * (0.3F + much);
             view.streak(
                     glow,
                     Glow.Shape.STREAK,
@@ -133,7 +133,7 @@ public final class Weather extends Visual {
                     dx * tail,
                     dy * tail,
                     dz * tail,
-                    0.55F + 0.4F * c,
+                    0.85F + 0.6F * c,
                     0,
                     Glow.fade(tint.at(1), 2.4F * much),
                     Glow.fade(tint.at(0), 2.4F * much));
@@ -175,9 +175,9 @@ public final class Weather extends Visual {
             if (away >= 1 || away < 0.04F || covered(level, view, x, y, z)) {
                 continue;
             }
-            float seen = 0.55F * Math.min(1, (1 - away) * 3);
+            float seen = 0.8F * Math.min(1, (1 - away) * 3);
             int color = Glow.fade(tint.at(b), seen);
-            view.streak(glow, Glow.Shape.STREAK, x, y + 1.1F, z, 0, -1.1F, 0, 0.034F, 0, color, color);
+            view.streak(glow, Glow.Shape.STREAK, x, y + 1.1F, z, 0, -1.1F, 0, 0.045F, 0, color, color);
         }
         // Where the drops end.
         for (int i = 0; i < count / 7; i++) {

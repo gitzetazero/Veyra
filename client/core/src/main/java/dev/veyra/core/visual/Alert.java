@@ -21,7 +21,7 @@ public final class Alert extends Module {
     private float last;
 
     public Alert() {
-        super("alert", Icon.ALERT, Category.SCREEN);
+        super("alert", Icon.ALERT, Category.COMBAT);
     }
 
     public void draw(Canvas canvas, LocalPlayer player, int width, int height) {

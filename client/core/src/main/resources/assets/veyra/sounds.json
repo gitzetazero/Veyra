@@ -1,0 +1,42 @@
+{
+  "landing": {
+    "sounds": [
+      "veyra:landing"
+    ]
+  },
+  "portal": {
+    "sounds": [
+      "veyra:portal"
+    ]
+  },
+  "storm": {
+    "sounds": [
+      "veyra:storm"
+    ]
+  },
+  "flip": {
+    "sounds": [
+      "veyra:flip"
+    ]
+  },
+  "hologram": {
+    "sounds": [
+      "veyra:hologram"
+    ]
+  },
+  "leap": {
+    "sounds": [
+      "veyra:leap"
+    ]
+  },
+  "fade": {
+    "sounds": [
+      "veyra:fade"
+    ]
+  },
+  "name": {
+    "sounds": [
+      "veyra:name"
+    ]
+  }
+}

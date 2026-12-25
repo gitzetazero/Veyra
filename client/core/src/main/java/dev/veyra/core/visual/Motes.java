@@ -100,7 +100,7 @@ public final class Motes extends Visual {
                     x,
                     y,
                     z,
-                    (glyph ? 0.17F : 0.06F) * size.part() + 0.05F * c * size.part(),
+                    (glyph ? 0.20F : 0.09F) * size.part() + 0.09F * c * size.part(),
                     glyph ? View.part(now * 0.06F + a) : 0,
                     Glow.fade(tint.at(b), seen * beat));
         }

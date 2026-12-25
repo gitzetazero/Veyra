@@ -2,6 +2,7 @@
 package dev.veyra.core.menu;
 
 import dev.veyra.core.VeyraClient;
+import dev.veyra.core.screen.Versions;
 import dev.veyra.core.ui.Canvas;
 import dev.veyra.core.ui.Colors;
 import dev.veyra.core.ui.Icon;
@@ -70,7 +71,7 @@ public final class Skin {
         @Override
         protected Boolean computeValue(Class<?> type) {
             String name = type.getName();
-            boolean game = name.startsWith("net.minecraft.") || name.startsWith("com.mojang.");
+            boolean game = ours(type) || name.startsWith("net.minecraft.") || name.startsWith("com.mojang.");
             return game && NEVER.stream().noneMatch(never -> never.isAssignableFrom(type));
         }
     };
@@ -189,6 +190,11 @@ public final class Skin {
         screen = before;
     }
 
+    /** A screen of VEYRA that is made like the ones of the game. */
+    private static boolean ours(Class<?> type) {
+        return type == Versions.class;
+    }
+
     public static boolean on() {
         return screen != null;
     }
@@ -196,7 +202,7 @@ public final class Skin {
     /** Whether the game's usual arrangement goes inside a window of VEYRA. */
     public static boolean framed(@Nullable Screen which) {
         return which != null
-                && which.getClass().getName().startsWith("net.minecraft.")
+                && (ours(which.getClass()) || which.getClass().getName().startsWith("net.minecraft."))
                 && COVERED.get(which.getClass())
                 && !WIDE.contains(which.getClass());
     }
@@ -280,8 +286,8 @@ public final class Skin {
         int high = height * scale;
         if (chosen) {
             int edge = canvas.px(2);
-            canvas.round(left - 2 * edge, top - 2 * edge, wide + 4 * edge, high + 4 * edge, RADIUS, Colors.TEXT);
-            canvas.round(left - edge, top - edge, wide + 2 * edge, high + 2 * edge, RADIUS, Colors.BACKGROUND);
+            canvas.round(left - 2 * edge, top - 2 * edge, wide + 4 * edge, high + 4 * edge, 12, Colors.TEXT);
+            canvas.round(left - edge, top - edge, wide + 2 * edge, high + 2 * edge, 9, Colors.BACKGROUND);
         }
         if (!active) {
             ink = Colors.FAINT;
@@ -411,14 +417,14 @@ public final class Skin {
                 y * scale + edge,
                 width * scale - 2 * edge,
                 height * scale - 2 * edge,
-                RADIUS,
+                keyboard ? 5 : RADIUS,
                 selected ? Colors.RAISED : Colors.ROW);
         canvas.end();
     }
 
     private static void panel(Canvas canvas, int x, int y, int width, int height) {
-        canvas.round(x - 1, y - 1, width + 2, height + 2, 10, Colors.EDGE);
         canvas.round(x, y, width, height, 10, Colors.BACKGROUND);
+        canvas.ring(x, y, width, height, 10, Colors.EDGE);
     }
 
     private static void slider(Canvas canvas, int x, int y, int width, int height, boolean chosen) {
@@ -433,8 +439,8 @@ public final class Skin {
     }
 
     private static void field(Canvas canvas, int x, int y, int width, int height, int edge) {
-        canvas.round(x, y, width, height, RADIUS, edge);
-        canvas.round(x + 1, y + 1, width - 2, height - 2, RADIUS, Colors.RAISED);
+        canvas.round(x, y, width, height, RADIUS, Colors.RAISED);
+        canvas.ring(x, y, width, height, RADIUS, edge);
     }
 
     private static Paint round(int color) {

@@ -19,6 +19,7 @@ public final class Hits extends Visual {
     private final Level amount = has(Level.percent("amount"));
     private final Sparks stars = new Sparks(Glow.Shape.SPARKLE, 3.2F);
     private final Sparks lights = new Sparks(Glow.Shape.DISC, 5);
+    private final Sparks streaks = new Sparks(Glow.Shape.STREAK, 7);
     private double x;
     private double y;
     private double z;
@@ -37,6 +38,20 @@ public final class Hits extends Visual {
         when = Visuals.now();
         if (shape.index() == 2) {
             return;
+        }
+        for (int i = 0; i < Math.round(9 * amount.part()); i++) {
+            double angle = Math.random() * Math.PI * 2;
+            float fast = 6.5F * Sparks.some();
+            streaks.add(
+                    x,
+                    y,
+                    z,
+                    (float) Math.cos(angle) * fast,
+                    (float) (Math.random() * 1.1 - 0.2) * fast,
+                    (float) Math.sin(angle) * fast,
+                    0.45F * Sparks.some(),
+                    0.045F,
+                    tint.at((float) Math.random()));
         }
         Sparks sparks = shape.index() == 0 ? stars : lights;
         int count = Math.round(16 * amount.part());
@@ -101,6 +116,7 @@ public final class Hits extends Visual {
         when = -1;
         stars.clear();
         lights.clear();
+        streaks.clear();
     }
 
     @Override
@@ -108,6 +124,18 @@ public final class Hits extends Visual {
         float gone = (view.now() - when) / RING;
         if (when >= 0 && gone >= 0 && gone < 1) {
             float out = 1 - (1 - gone) * (1 - gone);
+            float flash = 1 - 3 * gone;
+            if (flash > 0) {
+                view.facing(
+                        glow,
+                        Glow.Shape.DISC,
+                        view.x(x),
+                        view.y(y),
+                        view.z(z),
+                        wide * (0.5F + gone),
+                        0,
+                        Glow.fade(tint.at(0), flash * 0.8F));
+            }
             float strong = (1 - gone) * (shape.index() == 2 ? 1 : 0.55F);
             view.facing(
                     glow,
@@ -133,5 +161,6 @@ public final class Hits extends Visual {
         }
         stars.draw(glow, view);
         lights.draw(glow, view);
+        streaks.draw(glow, view);
     }
 }

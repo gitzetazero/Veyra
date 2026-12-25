@@ -20,7 +20,6 @@ public final class PresetsTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         if (PhotosTest.WANTED != null
-                || WebTest.WANTED != null
                 || LooksTest.ONLY != null && !List.of(LooksTest.ONLY.split(",")).contains("presets")) {
             return;
         }

@@ -269,8 +269,8 @@ abstract sealed class OptionRow<T extends Option> extends Press {
             int y = top + canvas.px(NAME);
             int tall = canvas.px(PLACE);
             float light = over.smooth();
-            canvas.round(left, y, wide, tall, 7, Colors.mix(Colors.EDGE, Colors.OFF, light));
-            canvas.round(left + 1, y + 1, wide - 2, tall - 2, 7, Colors.ROW);
+            canvas.round(left, y, wide, tall, 7, Colors.ROW);
+            canvas.ring(left, y, wide, tall, 7, Colors.mix(Colors.EDGE, Colors.OFF, light));
             int side = canvas.px(18);
             canvas.icon(
                     has ? Icon.CHECK : Icon.IMAGE,
@@ -395,7 +395,13 @@ abstract sealed class OptionRow<T extends Option> extends Press {
                 int edge = Math.round(canvas.px(2) * chosen.smooth());
                 if (edge > 0) {
                     canvas.round(x, y, each, tall, 7, Colors.TEXT);
-                    canvas.round(x + edge, y + edge, each - 2 * edge, tall - 2 * edge, 7, Colors.BACKGROUND);
+                    canvas.round(
+                            x + edge,
+                            y + edge,
+                            each - 2 * edge,
+                            tall - 2 * edge,
+                            edge == canvas.px(2) ? 5 : 7,
+                            Colors.BACKGROUND);
                 }
                 int in = 2 * edge;
                 canvas.round(x + in, y + in, each - 2 * in, tall - 2 * in, 7, one, two);

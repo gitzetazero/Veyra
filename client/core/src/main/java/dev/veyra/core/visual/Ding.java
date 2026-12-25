@@ -40,7 +40,7 @@ public final class Ding extends Module {
     private int heard = -1;
 
     public Ding() {
-        super("ding", Icon.SOUND, Category.HITS);
+        super("ding", Icon.SOUND, Category.GAME);
     }
 
     void hit() {

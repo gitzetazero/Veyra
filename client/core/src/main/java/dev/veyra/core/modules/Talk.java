@@ -32,7 +32,7 @@ public final class Talk extends Module {
     private long since;
 
     Talk() {
-        super("chat", Icon.TALK, Category.SCREEN);
+        super("chat", Icon.TALK, Category.GAME);
     }
 
     /** A new message: whether it is the same as the one before, which it takes the place of. */

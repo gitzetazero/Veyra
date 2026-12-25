@@ -67,6 +67,11 @@ final class PresetCard extends Press {
     }
 
     @Override
+    int radius() {
+        return 10;
+    }
+
+    @Override
     float seen() {
         return shown.smooth() * all;
     }
@@ -82,9 +87,9 @@ final class PresetCard extends Press {
         int two = tint.at(1);
         int edge = Colors.mix(Colors.LINE, one, Math.max(0.75F * hover, lit));
         int last = Colors.mix(Colors.LINE, two, Math.max(0.75F * hover, lit));
-        canvas.round(left, top, wide, high, 10, edge, last);
         int body = Colors.mix(Colors.ROW, Colors.RAISED, hover);
-        canvas.round(left + 1, top + 1, wide - 2, high - 2, 10, body);
+        canvas.round(left, top, wide, high, 10, body);
+        canvas.ring(left, top, wide, high, 10, edge, last);
         int space = canvas.px(SPACE);
         int across = wide - 2 * space;
         int tall = high - canvas.px(WORDS) - space;

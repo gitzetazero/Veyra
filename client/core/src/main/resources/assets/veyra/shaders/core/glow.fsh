@@ -269,6 +269,10 @@ void main() {
     #ifdef OIT_ALPHA_ONLY
     executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
     #else
+    #ifdef COVERS
+    fragColor = vec4(color.rgb * color.a, 0.62 * color.a);
+    #else
     fragColor = calculateFinalColor(color);
+    #endif
     #endif
 }

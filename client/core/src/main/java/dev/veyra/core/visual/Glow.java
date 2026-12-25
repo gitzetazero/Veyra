@@ -90,7 +90,9 @@ public final class Glow {
                 "veyra_glow",
                 true,
                 stage.oit(),
-                plain -> plain.withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING)),
+                // It covers a little of what is behind: otherwise there would be no colour left by day.
+                plain -> plain.withShaderDefine("COVERS")
+                        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)),
                 together -> together.withShaderDefine("OIT_ADDITIVE"),
                 null,
                 null);
@@ -140,6 +142,48 @@ public final class Glow {
         show(canvas, shape, x, y + height, x + width, y + height, x + width, y, x, y, moment, from, to, to, from);
     }
 
+    /** The part of a square shape that is inside a rectangle, to the exact pixel. */
+    public static void within(
+            Canvas canvas,
+            Shape shape,
+            float x,
+            float y,
+            float side,
+            int left,
+            int top,
+            int wide,
+            int high,
+            int from,
+            int to) {
+        float x0 = Math.max(x, left);
+        float y0 = Math.max(y, top);
+        float x1 = Math.min(x + side, left + wide);
+        float y1 = Math.min(y + side, top + high);
+        if (x1 <= x0 || y1 <= y0) {
+            return;
+        }
+        GuiGraphicsExtractor graphics = canvas.graphics();
+        Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+        ScreenRectangle bounds = new ScreenRectangle((int) x0, (int) y0, (int) (x1 - x0) + 2, (int) (y1 - y0) + 2)
+                .transformMaxBounds(pose);
+        ScreenRectangle only = graphics.scissorStack.peek();
+        float u0 = (x0 - x) / side;
+        float u1 = (x1 - x) / side;
+        float v0 = (y0 - y) / side;
+        float v1 = (y1 - y) / side;
+        graphics.guiRenderState.addGuiElement(new Flat(
+                pose,
+                shape,
+                new float[] {x0, y1, x1, y1, x1, y0, x0, y0},
+                new float[] {u0, v0, u1, v0, u1, v1, u0, v1},
+                0,
+                new int[] {canvas.seen(from), canvas.seen(to), canvas.seen(to), canvas.seen(from)},
+                only,
+                only == null ? bounds : only.intersection(bounds)));
+    }
+
+    private static final float[] WHOLE = {0, 0, 1, 0, 1, 1, 0, 1};
+
     /** A shape on a screen between four corners: the two below and the two above, that one from right to left. */
     public static void show(
             Canvas canvas,
@@ -171,6 +215,7 @@ public final class Glow {
                 pose,
                 shape,
                 new float[] {ax, ay, bx, by, cx, cy, dx, dy},
+                WHOLE,
                 moment,
                 new int[] {canvas.seen(a), canvas.seen(b), canvas.seen(c), canvas.seen(d)},
                 only,
@@ -181,6 +226,7 @@ public final class Glow {
             Matrix3x2f pose,
             Shape shape,
             float[] at,
+            float[] part,
             float moment,
             int[] colors,
             @Nullable ScreenRectangle scissorArea,
@@ -190,10 +236,8 @@ public final class Glow {
         public void buildVertices(VertexConsumer vertices) {
             int whole = Math.floorMod((int) (moment * MOMENTS), MOMENTS);
             for (int i = 0; i < 4; i++) {
-                float u = i == 1 || i == 2 ? 1 : 0;
-                float v = i / 2;
                 vertices.addVertexWith2DPose(pose, at[2 * i], at[2 * i + 1])
-                        .setUv(2 * shape.ordinal() + 0.5F + u, 2 * whole + 0.5F + v)
+                        .setUv(2 * shape.ordinal() + 0.5F + part[2 * i], 2 * whole + 0.5F + part[2 * i + 1])
                         .setColor(colors[i]);
             }
         }

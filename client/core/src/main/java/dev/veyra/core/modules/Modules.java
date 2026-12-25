@@ -121,7 +121,10 @@ public final class Modules {
     public static final Windows WINDOWS = new Windows();
     public static final Pulse PULSE = new Pulse();
     public static final Backdrop BACKDROP = new Backdrop();
+    private static final Rival RIVAL = new Rival();
     private static final Alert ALERT = new Alert();
+    private static final HypixelScore HYPIXEL_SCORE = new HypixelScore();
+    private static final HypixelChat HYPIXEL_CHAT = new HypixelChat();
     private static final Effects EFFECTS = new Effects();
     private static final Crosshair CROSSHAIR = new Crosshair();
 
@@ -187,6 +190,11 @@ public final class Modules {
             CLICKS,
             new Keys(),
             new Armor(),
+            new Reach(),
+            new Combo(),
+            new Charge(),
+            RIVAL,
+            new Supplies(),
             new Fps(),
             new Ping(),
             new Coords(),
@@ -194,7 +202,11 @@ public final class Modules {
             EFFECTS,
             ZOOM,
             SIGHT,
-            FOLLOW);
+            FOLLOW,
+            new HypixelGame(),
+            new HypixelLoot(),
+            HYPIXEL_SCORE,
+            HYPIXEL_CHAT);
 
     /** The ones that are on and show something. Only these take any work. */
     private static List<HudModule> shown = List.of();
@@ -236,6 +248,8 @@ public final class Modules {
             canvas.end();
         });
         Visuals.start();
+        Fight.start();
+        Hypixel.start();
         // The game's own icons would be behind VEYRA's list of effects.
         HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, game -> graphics -> {
             if (!EFFECTS.on()) {
@@ -309,6 +323,19 @@ public final class Modules {
         return ALL.stream().filter(which).map(Module::id).toList();
     }
 
+    /** Something that Hypixel says. Returns whether it goes to the chat. */
+    static boolean hypixel(String text) {
+        if (HYPIXEL_SCORE.on()) {
+            HYPIXEL_SCORE.hear(text, Minecraft.getInstance().getUser().getName());
+        }
+        return !HYPIXEL_CHAT.on() || !HYPIXEL_CHAT.hides(text);
+    }
+
+    /** Whether a module can be used where the player is. */
+    public static boolean here(Module module) {
+        return module.category() != Category.HYPIXEL || Hypixel.here();
+    }
+
     public static List<HudModule> shown() {
         return shown;
     }
@@ -324,6 +351,10 @@ public final class Modules {
 
     public static void tick(Minecraft client) {
         Visuals.tick(client);
+        Fight.tick(client);
+        if (Hypixel.changed(client)) {
+            list();
+        }
         look(client);
     }
 
@@ -339,7 +370,7 @@ public final class Modules {
 
     private static void list() {
         shown = ALL.stream()
-                .filter(Module::on)
+                .filter(module -> module.on() && here(module))
                 .filter(HudModule.class::isInstance)
                 .map(HudModule.class::cast)
                 .toList();

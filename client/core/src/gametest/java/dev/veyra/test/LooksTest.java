@@ -11,6 +11,7 @@ import dev.veyra.core.option.Option;
 import dev.veyra.core.option.Picture;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -21,6 +22,10 @@ import net.minecraft.sounds.SoundSource;
 public final class LooksTest implements FabricClientGameTest {
     /** Modules with commas between them, to see only those and leave out the other tests. */
     static final String ONLY = System.getenv("VEYRA_LOOKS");
+
+    /** Not visuals, but with something to see in the world. */
+    private static final Set<String> OTHERS =
+            Set.of("waypoints", "alert", "fuse", "chat", "windows", "pulse", "clean", "quiet");
 
     /** A pond, a tree, a wall and some snow-free ground around the player. */
     private static final List<String> PLACE = List.of(
@@ -41,7 +46,7 @@ public final class LooksTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (PhotosTest.WANTED != null || WebTest.WANTED != null) {
+        if (PhotosTest.WANTED != null) {
             return;
         }
         context.getInput().resizeWindow(1920, 1080);
@@ -66,7 +71,7 @@ public final class LooksTest implements FabricClientGameTest {
                 context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             }
             for (Module module : Modules.ALL) {
-                if (!module.category().visual() && !module.id().equals("waypoints")
+                if (!module.category().visual() && !OTHERS.contains(module.id())
                         || ONLY != null && !List.of(ONLY.split(",")).contains(module.id())) {
                     continue;
                 }

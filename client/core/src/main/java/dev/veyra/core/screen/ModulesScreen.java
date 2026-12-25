@@ -22,13 +22,11 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import net.minecraft.world.entity.player.PlayerSkin;
 import org.jspecify.annotations.Nullable;
 
 /** The window with every module, in the middle of the blurred game. */
@@ -40,8 +38,8 @@ public final class ModulesScreen extends Screen {
     private static final int HEAD = 60;
     private static final int SPACE = 18;
     private static final int GAP = 10;
-    private static final int ROW = 32;
-    private static final int INNER = 28;
+    private static final int ROW = 28;
+    private static final int INNER = 26;
 
     /** How fast things go where they have to be: the larger, the sooner. */
     private static final float QUICK = 16;
@@ -53,7 +51,7 @@ public final class ModulesScreen extends Screen {
     private final Label heading = new Label(Type.VALUE);
     private final Label nothing = new Label(Type.TEXT);
     private final Label brand = new Label(Type.TITLE, "VEYRA");
-    private final Label person;
+    private Chip person;
     private final Motion opening = new Motion(220, false);
     private final Motion open = new Motion(260, false);
     private final Motion empty = new Motion(200, false);
@@ -65,6 +63,9 @@ public final class ModulesScreen extends Screen {
     private IconPress close;
     private @Nullable Shop shop;
     private @Nullable Details details;
+    /** The places that are there while this is open. */
+    private static List<Section> sections = Section.now();
+
     private String wanted = "";
     private int left;
     private int top;
@@ -82,7 +83,6 @@ public final class ModulesScreen extends Screen {
     public ModulesScreen(@Nullable Screen parent) {
         super(Component.translatable("veyra.modules"));
         this.parent = parent;
-        person = new Label(Type.TEXT, Minecraft.getInstance().getUser().getName());
     }
 
     /** How visible a screen of VEYRA is while it opens. */
@@ -98,6 +98,8 @@ public final class ModulesScreen extends Screen {
     @Override
     protected void init() {
         opening.go(true);
+        sections = Section.now();
+        last = Math.min(last, sections.size() - 1);
         cards.clear();
         places.clear();
         Details shown = details;
@@ -108,8 +110,8 @@ public final class ModulesScreen extends Screen {
         }
         search = addRenderableWidget(new SearchBox(Component.translatable("veyra.modules.search"), this::find));
         search.setValue(wanted);
-        for (int i = 0; i < Section.ALL.size(); i++) {
-            Section section = Section.ALL.get(i);
+        for (int i = 0; i < sections.size(); i++) {
+            Section section = sections.get(i);
             int index = i;
             places.add(addRenderableWidget(new SideRow(
                     section.icon(),
@@ -145,6 +147,7 @@ public final class ModulesScreen extends Screen {
                     Modules.ALL.forEach(module -> Modules.turn(module, false));
                     shop.check();
                 }));
+        person = addRenderableWidget(Chip.inside(this));
         close = addRenderableWidget(
                 new IconPress(Icon.CLOSE, 20, Component.translatable("veyra.close"), this::onClose));
         if (shown != null) {
@@ -172,7 +175,7 @@ public final class ModulesScreen extends Screen {
         last = place;
         shop.leave();
         shop.check();
-        if (Section.ALL.get(place).presets()) {
+        if (sections.get(place).presets()) {
             opened = false;
         }
         search.setValue("");
@@ -193,8 +196,9 @@ public final class ModulesScreen extends Screen {
 
     private boolean fits(Module module) {
         return !presets()
+                && Modules.here(module)
                 && (wanted.isEmpty()
-                        ? Section.ALL.get(last).has().test(module)
+                        ? sections.get(last).has().test(module)
                         : plain(module.name().getString() + " " + module.about().getString())
                                 .contains(wanted));
     }
@@ -206,7 +210,7 @@ public final class ModulesScreen extends Screen {
 
     /** Whether the presets are what is seen. */
     private static boolean presets() {
-        return Section.ALL.get(last).presets();
+        return sections.get(last).presets();
     }
 
     /** Shows how to change a module, or stops showing it if it was already there. */
@@ -238,13 +242,14 @@ public final class ModulesScreen extends Screen {
         float unit = unit();
         wide = Math.min(px(WIDTH, unit), window.getWidth() - 2 * px(MARGIN, unit));
         high = Math.min(px(HEIGHT, unit), window.getHeight() - 2 * px(MARGIN, unit));
-        left = (window.getWidth() - wide) / 2;
-        top = (window.getHeight() - high) / 2;
+        int step = window.getGuiScale();
+        left = (window.getWidth() - wide) / 2 / step * step;
+        top = (window.getHeight() - high) / 2 / step * step;
         int x = left + px(10, unit);
         int across = px(SIDE - 20, unit);
         int y = top + px(HEAD, unit);
         for (int i = 0; i < places.size(); i++) {
-            Section section = Section.ALL.get(i);
+            Section section = sections.get(i);
             y += section.first() ? px(8, unit) : 0;
             int tall = px(section.inner() ? INNER : ROW, unit);
             places.get(i).put(x, y, across, tall);
@@ -252,6 +257,7 @@ public final class ModulesScreen extends Screen {
         }
         int foot = top + high - px(62, unit);
         allOff.put(x, foot - px(ROW, unit), across, px(ROW, unit));
+        person.put(x, foot + px(12, unit), across, px(44, unit));
         move.put(x, foot - 2 * px(ROW, unit), across, px(ROW, unit));
         int button = px(32, unit);
         close.put(left + wide - px(14, unit) - button, top + px(14, unit), button, button);
@@ -314,7 +320,7 @@ public final class ModulesScreen extends Screen {
         int free = Math.round(px(56, unit) + (column + px(6, unit) - px(56, unit)) * out);
         heading.set(
                 wanted.isEmpty() || presets()
-                        ? Section.ALL.get(last).title().getString()
+                        ? sections.get(last).title().getString()
                         : Component.translatable("veyra.modules.found").getString());
         search.hint(Component.translatable(presets() ? "veyra.presets.search" : "veyra.modules.search"));
         search.put(left + wide - free - searchWidth, top + px(13, unit), searchWidth, px(34, unit));
@@ -347,8 +353,8 @@ public final class ModulesScreen extends Screen {
         }
         Canvas canvas = Canvas.begin(graphics);
         canvas.fade(seen);
-        canvas.round(left - 1, top - 1, wide + 2, high + 2, 10, Colors.EDGE);
         canvas.round(left, top, wide, high, 10, Colors.BACKGROUND);
+        canvas.ring(left, top, wide, high, 10, Colors.EDGE);
         side(canvas, seen);
         int side = left + canvas.px(SIDE);
         canvas.rect(side, top + 1, 1, high - 2, Colors.LINE);
@@ -379,6 +385,7 @@ public final class ModulesScreen extends Screen {
         places.forEach(place -> place.extractRenderState(graphics));
         move.extractRenderState(graphics);
         allOff.extractRenderState(graphics);
+        person.extractRenderState(graphics);
         if (details != null) {
             canvas = Canvas.begin(graphics);
             canvas.only(listRight, top, left + wide - listRight, high);
@@ -404,15 +411,6 @@ public final class ModulesScreen extends Screen {
         }
         int foot = top + high - canvas.px(62);
         canvas.rect(left + canvas.px(20), foot + canvas.px(6), canvas.px(SIDE - 40), 1, Colors.LINE);
-        int face = canvas.px(28);
-        int faceY = foot + canvas.px(20);
-        PlayerSkin skin = minecraft
-                .getSkinManager()
-                .createLookup(minecraft.getGameProfile(), false)
-                .get();
-        PlayerFaceExtractor.extractRenderState(canvas.graphics(), skin, x, faceY, face, canvas.seen(0xFFFFFFFF));
-        person.limit(canvas.px(SIDE - 72));
-        canvas.text(person, x + face + canvas.px(12), faceY + face / 2, Colors.TEXT);
     }
 
     /** How much of the list is seen, only when there is more. */

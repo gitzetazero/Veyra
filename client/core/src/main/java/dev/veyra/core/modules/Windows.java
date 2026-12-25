@@ -19,7 +19,7 @@ public final class Windows extends Module {
     private long since;
 
     Windows() {
-        super("windows", Icon.WINDOWS, Category.SCREEN);
+        super("windows", Icon.WINDOWS, Category.GAME);
     }
 
     /** Moves what will be drawn. */

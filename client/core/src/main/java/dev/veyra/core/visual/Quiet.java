@@ -16,7 +16,7 @@ public final class Quiet extends Module {
     private final Toggle water = has(new Toggle("no_flow", false));
 
     public Quiet() {
-        super("quiet", Icon.QUIET, Category.WORLD);
+        super("quiet", Icon.QUIET, Category.GAME);
     }
 
     public boolean hides(Identifier sound) {

@@ -14,7 +14,11 @@ public enum Category {
     SCREEN(Icon.GRADE, true),
     COMBAT(Icon.COMBAT, false),
     INFO(Icon.INFO, false),
-    CAMERA(Icon.CAMERA, false);
+    CAMERA(Icon.CAMERA, false),
+    /** Sounds, the chat and the menus. */
+    GAME(Icon.TALK_SMALL, false),
+    /** Only there while the player is in that server. */
+    HYPIXEL(Icon.HYPIXEL, false);
 
     private final Icon icon;
     private final boolean visual;

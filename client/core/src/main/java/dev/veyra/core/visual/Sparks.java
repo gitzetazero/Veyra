@@ -78,6 +78,28 @@ final class Sparks {
             z[i] += vz[i] * step;
             float left = 1 - Math.min(1, age[i] / life[i]);
             float big = size[i] * (0.35F + 0.65F * left);
+            if (shape == Glow.Shape.STREAK) {
+                // As long as it is fast, with its head where it is.
+                float tail = 0.075F;
+                float hx = view.x(x[i]);
+                float hy = view.y(y[i]);
+                float hz = view.z(z[i]);
+                int light = Glow.fade(color[i], left * 1.6F);
+                view.streak(
+                        glow,
+                        shape,
+                        hx - vx[i] * tail,
+                        hy - vy[i] * tail,
+                        hz - vz[i] * tail,
+                        vx[i] * tail,
+                        vy[i] * tail,
+                        vz[i] * tail,
+                        big,
+                        0,
+                        light,
+                        light);
+                continue;
+            }
             view.facing(
                     glow, shape, view.x(x[i]), view.y(y[i]), view.z(z[i]), big, 0, Glow.fade(color[i], left * 1.6F));
         }

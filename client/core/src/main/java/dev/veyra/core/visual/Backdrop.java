@@ -21,7 +21,7 @@ public final class Backdrop extends Module {
     private final Wall wall = new Wall(picture, "menu");
 
     public Backdrop() {
-        super("backdrop", Icon.IMAGE, Category.SCREEN);
+        super("backdrop", Icon.IMAGE, Category.GAME);
     }
 
     /** Whether it was drawn. Without an image, VEYRA's own place is there. */

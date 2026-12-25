@@ -2,7 +2,9 @@
 package dev.veyra.core.modules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonPrimitive;
 import java.io.IOException;
@@ -74,5 +76,38 @@ class ModulesTest {
         Path file = folder.resolve("veyra.json");
         Files.writeString(file, "{\"on\": [");
         assertThrows(IOException.class, () -> Settings.read(file));
+    }
+
+    @Test
+    void onlyHypixelIsHypixel() {
+        for (String yes : List.of("hypixel.net", "mc.hypixel.net", "MC.Hypixel.net:25565", "beta.hypixel.net.")) {
+            assertTrue(Hypixel.is(yes), yes);
+        }
+        for (String no : List.of("nothypixel.net", "hypixel.net.example.com", "hypixel.network", "")) {
+            assertFalse(Hypixel.is(no), no);
+        }
+    }
+
+    @Test
+    void whatThePlayerDoesInBedWarsIsCounted() {
+        HypixelScore.Tally tally = new HypixelScore.Tally();
+        tally.hear("Steve was knocked into the void by Alex.", "Alex");
+        tally.hear("§cSteve §7was killed by §aAlex§7. §b§lFINAL KILL!", "Alex");
+        tally.hear("BED DESTRUCTION > Red Bed was destroyed by Alex!", "Alex");
+        tally.hear("[MVP+] Steve: I was killed by Alex.", "Alex");
+        tally.hear("Alex was killed by Steve.", "Alex");
+        tally.hear("Steve was killed by Alex2.", "Alex");
+        assertEquals(List.of(1, 1, 1), List.of(tally.kills, tally.finals, tally.beds));
+    }
+
+    @Test
+    void onlyTheNoiseOfHypixelIsHidden() {
+        HypixelChat chat = new HypixelChat();
+        assertTrue(chat.hides("[MVP+] Steve joined the lobby!"));
+        assertTrue(chat.hides(" >>> [MVP++] Steve joined the lobby! <<<"));
+        assertTrue(chat.hides("+25 Karma!"));
+        assertFalse(chat.hides("Friend > Steve joined."));
+        assertFalse(chat.hides("[MVP+] Steve: who joined the lobby!"));
+        assertFalse(chat.hides("Steve was killed by Alex. FINAL KILL!"));
     }
 }
