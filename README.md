@@ -37,11 +37,11 @@ Everything is done in Rust; the window is [Tauri](https://tauri.app) with a smal
 |---|---|---|
 | `crates/launcher-core/` | What the launcher does: downloads, Java, loaders, mods, accounts, starting games | GPL-3.0-only |
 | `apps/launcher/` | The desktop app: Tauri in `src-tauri/`, UI in `src/` | GPL-3.0-only |
-| `client/` | The VEYRA mod (Java). It does nothing visible yet | GPL-3.0-only; `client/api` Apache-2.0 |
+| `client/` | The VEYRA client (Java): the modules and what they show while playing | GPL-3.0-only; `client/api` Apache-2.0 |
 
 ## Building
 
-You need Rust (the version in `rust-toolchain.toml`), Node.js LTS and pnpm. The VEYRA mod also needs JDK 25.
+You need Rust (the version in `rust-toolchain.toml`), Node.js LTS and pnpm. The VEYRA client also needs JDK 25.
 
 ```bash
 cargo test

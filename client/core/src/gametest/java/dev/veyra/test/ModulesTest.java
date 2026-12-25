@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.veyra.test;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.veyra.core.modules.HudModule;
+import dev.veyra.core.modules.Module;
+import dev.veyra.core.modules.Modules;
+import dev.veyra.core.screen.ModulesScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+
+/** Plays with the modules as a person would and keeps pictures of it. */
+public final class ModulesTest implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        TestInput input = context.getInput();
+        input.resizeWindow(1920, 1080);
+        context.runOnClient(client -> {
+            client.getLanguageManager().setSelected("es_es");
+            client.options.languageCode = "es_es";
+            client.reloadResourcePacks();
+        });
+        context.waitFor(client -> client.gui.overlay() == null, 1200);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getConnection().waitForChunksRender();
+            world.getServer().runCommand("item replace entity @p armor.head with diamond_helmet[damage=44]");
+            world.getServer().runCommand("item replace entity @p armor.chest with iron_chestplate");
+            world.getServer().runCommand("item replace entity @p armor.feet with diamond_boots[damage=400]");
+            world.getServer().runCommand("effect give @p speed 72 1");
+            world.getServer().runCommand("effect give @p night_vision 270");
+            context.waitTicks(20);
+            check(on(context) == 0, "every module starts off");
+            context.takeScreenshot("0-nothing");
+
+            input.pressKey(InputConstants.KEY_RSHIFT);
+            context.waitForScreen(ModulesScreen.class);
+            context.waitTicks(10);
+            context.takeScreenshot("1-all-off");
+            for (Module module : Modules.ALL) {
+                click(context, module.name().getString());
+            }
+            check(on(context) == Modules.ALL.size(), "a click turns each one on");
+            context.waitTicks(10);
+            context.takeScreenshot("2-all-on");
+
+            click(context, "Mover en pantalla");
+            context.waitTicks(5);
+            context.takeScreenshot("3-moving");
+            HudModule coords = Modules.shown().get(1);
+            int before = coords.x();
+            point(input, coords.x() + 20, coords.y() + 20);
+            input.holdMouse(1);
+            context.waitTick();
+            input.moveCursor(300, 200);
+            context.waitTick();
+            input.releaseMouse(1);
+            context.waitTicks(2);
+            check(coords.x() > before + 200, "dragging moves a module, from " + before + " to " + coords.x());
+            context.takeScreenshot("4-moved");
+
+            input.pressKey(InputConstants.KEY_ESCAPE);
+            context.waitForScreen(ModulesScreen.class);
+            input.pressKey(InputConstants.KEY_RSHIFT);
+            context.waitForScreen(null);
+            input.holdKey(options -> options.keyUp);
+            input.holdKey(options -> options.keyJump);
+            for (int i = 0; i < 5; i++) {
+                input.pressMouse(1);
+                context.waitTick();
+            }
+            context.waitTicks(3);
+            context.takeScreenshot("5-playing");
+            input.releaseKey(options -> options.keyUp);
+            input.releaseKey(options -> options.keyJump);
+            float angle = context.computeOnClient(
+                    client -> client.gameRenderer.mainCamera().getFov());
+            input.holdKey(InputConstants.KEY_C);
+            context.waitTicks(10);
+            float closer = context.computeOnClient(
+                    client -> client.gameRenderer.mainCamera().getFov());
+            check(closer < angle / 3, "zoom looks closer, from " + angle + " to " + closer);
+            context.takeScreenshot("6-zoom");
+            input.releaseKey(InputConstants.KEY_C);
+
+            input.pressKey(InputConstants.KEY_RSHIFT);
+            context.waitForScreen(ModulesScreen.class);
+            context.waitTicks(10);
+            input.resizeWindow(854, 480);
+            context.waitTicks(5);
+            context.takeScreenshot("7-small");
+            input.scroll(-3);
+            context.waitTicks(2);
+            context.takeScreenshot("8-small-end");
+            click(context, "Apagar todos");
+            check(on(context) == 0, "all of them can be turned off at once");
+        }
+    }
+
+    private static long on(ClientGameTestContext context) {
+        return context.computeOnClient(
+                client -> Modules.ALL.stream().filter(Module::on).count());
+    }
+
+    private static void click(ClientGameTestContext context, String name) {
+        int[] place = context.computeOnClient(client -> {
+            for (GuiEventListener child : client.gui.screen().children()) {
+                if (child instanceof AbstractWidget widget
+                        && widget.getMessage().getString().equals(name)) {
+                    return new int[] {
+                        widget.getX() + widget.getWidth() / 2,
+                        widget.getY() + widget.getHeight() / 2,
+                        client.getWindow().getGuiScale()
+                    };
+                }
+            }
+            throw new AssertionError("There is no " + name);
+        });
+        point(context.getInput(), place[0] * place[2], place[1] * place[2]);
+        context.getInput().pressMouse(1);
+        context.waitTick();
+    }
+
+    private static void point(TestInput input, int x, int y) {
+        input.setCursorPos(x, y);
+    }
+
+    private static void check(boolean right, String what) {
+        if (!right) {
+            throw new AssertionError("Not true: " + what);
+        }
+    }
+}

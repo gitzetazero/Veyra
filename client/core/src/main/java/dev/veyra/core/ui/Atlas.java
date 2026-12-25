@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.veyra.core.ui;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import dev.veyra.core.VeyraClient;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.resources.Identifier;
+
+/** One small image with every shape of the interface, so that the game draws them all at once. */
+final class Atlas {
+    static final Identifier ID = VeyraClient.id("shapes");
+    static final int SIDE = 512;
+    static final int[] RADII = {2, 7, 8, 10, 12};
+    private static final int WHITE = 0xFFFFFF;
+
+    /** Where a shape is in the image. */
+    record Spot(int x, int y, int size) {}
+
+    private final Map<Integer, Spot> discs = new HashMap<>();
+    private final Map<Icon, Spot> icons = new EnumMap<>(Icon.class);
+    private final TextureResources texture;
+
+    Atlas(float unit) {
+        Map<Spot, Mask> placed = new LinkedHashMap<>();
+        Shelf shelf = new Shelf();
+        for (int radius : RADII) {
+            Mask mask = Mask.disc(Math.round(radius * unit));
+            Spot spot = shelf.place(mask.size());
+            discs.put(mask.size() / 2, spot);
+            placed.put(spot, mask);
+        }
+        for (Icon icon : Icon.values()) {
+            Mask mask = icon.draw(unit);
+            Spot spot = shelf.place(mask.size());
+            icons.put(icon, spot);
+            placed.put(spot, mask);
+        }
+        try (NativeImage image = new NativeImage(SIDE, SIDE, true)) {
+            placed.forEach((spot, mask) -> paint(image, spot, mask));
+            texture = TextureResources.from2dImage(ID::toString, image);
+        }
+        Minecraft.getInstance().getTextureManager().registerProvider(ID, new ExternalTextureProvider(texture));
+    }
+
+    Spot disc(int radius) {
+        Spot spot = discs.get(radius);
+        if (spot == null) {
+            throw new IllegalArgumentException("No corners of " + radius + " pixels");
+        }
+        return spot;
+    }
+
+    Spot icon(Icon icon) {
+        return icons.get(icon);
+    }
+
+    void close() {
+        Minecraft.getInstance().getTextureManager().release(ID);
+        texture.close();
+    }
+
+    private static void paint(NativeImage image, Spot spot, Mask mask) {
+        for (int i = 0; i < mask.cover().length; i++) {
+            int alpha = Math.round(mask.cover()[i] * 255);
+            image.setPixel(spot.x() + i % spot.size(), spot.y() + i / spot.size(), alpha << 24 | WHITE);
+        }
+    }
+
+    /** Puts squares side by side, in rows. */
+    static final class Shelf {
+        private int x;
+        private int y;
+        private int tallest;
+
+        Spot place(int size) {
+            if (x + size > SIDE) {
+                x = 0;
+                y += tallest + 1;
+                tallest = 0;
+            }
+            if (y + size > SIDE) {
+                throw new IllegalStateException("The shapes do not fit");
+            }
+            Spot spot = new Spot(x, y, size);
+            x += size + 1;
+            tallest = Math.max(tallest, size);
+            return spot;
+        }
+    }
+}

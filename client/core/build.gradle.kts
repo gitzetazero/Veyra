@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import groovy.json.JsonOutput
+
 plugins {
     alias(libs.plugins.fabric.loom)
 }
@@ -9,9 +11,40 @@ dependencies {
     minecraft(libs.minecraft)
     implementation(libs.fabric.loader)
     implementation(libs.fabric.api)
-    implementation(project(":api"))
-    include(project(":api"))
 }
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "veyra-test"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
+
+// The game needs to be told about each size of a font. These follow `ui/Type.java` and `ui/Scale.java`; a test checks it.
+val fonts = tasks.register("fonts") {
+    val folder = layout.buildDirectory.dir("fonts")
+    outputs.dir(folder)
+    doLast {
+        val scales = listOf(0.75, 1.0, 1.5, 2.0, 3.0, 4.0)
+        val sizes = mapOf(400 to listOf(13, 15), 600 to listOf(13, 15, 17))
+        val into = folder.get().dir("assets/veyra/font").asFile
+        into.mkdirs()
+        for ((weight, list) in sizes) {
+            for (pixels in list.flatMap { size -> scales.map { Math.round(size * it).toInt() } }.toSet()) {
+                val providers = listOf("latin", "latin_ext").map {
+                    mapOf("type" to "ttf", "file" to "veyra:figtree_${it}_$weight.ttf", "size" to pixels)
+                }
+                into.resolve("w${weight}_$pixels.json")
+                    .writeText(JsonOutput.toJson(mapOf("providers" to providers)))
+            }
+        }
+    }
+}
+
+sourceSets.main { resources.srcDir(fonts) }
 
 tasks.processResources {
     val version = project.version
