@@ -25,7 +25,7 @@ void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position.xy, 0.0, 1.0);
     int coded = int(UV0.x + 0.5);
     int corner = coded & 3;
-    int color = int(UV0.y + 0.5);
+    int color = int(UV0.y);
     float x = corner == 0 || corner == 1 ? -1.0 : 1.0;
     float y = corner == 0 || corner == 3 ? 1.0 : 0.0;
     towards = vec3(x * 0.95, 0.08 + 0.85 * y, 1.0);

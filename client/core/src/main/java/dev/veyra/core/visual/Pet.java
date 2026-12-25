@@ -191,7 +191,9 @@ public final class Pet extends Visual implements Stage {
                         big,
                         light,
                         parts -> pet.move(parts, now, walked, quick));
-        if (words != null) {
+        // Next to the camera its words would cover the game.
+        double near = view.x(x) * view.x(x) + view.y(y) * view.y(y) + view.z(z) * view.z(z);
+        if (words != null && near > 5) {
             pose.pushPose();
             pose.translate(view.x(x), view.y(y), view.z(z));
             to.submitNameTag(pose, new Vec3(0, 0.62 * big / SIZE, 0), 0, words, false, light, camera);

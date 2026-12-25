@@ -25,8 +25,8 @@ final class TextPress extends Press {
         label = new Label(main ? Type.TITLE : Type.TEXT, name.getString());
     }
 
-    int width(Canvas canvas) {
-        return label.width(canvas.unit()) + (icon == null ? 0 : canvas.px(18 + GAP));
+    int width(float unit) {
+        return label.width(unit) + (icon == null ? 0 : Math.round((18 + GAP) * unit));
     }
 
     @Override
@@ -34,7 +34,7 @@ final class TextPress extends Press {
         over.go(active && isHovered());
         float hover = over.smooth();
         int middle = top + high / 2;
-        int x = left + (wide - width(canvas)) / 2;
+        int x = left + (wide - width(canvas.unit())) / 2;
         int color = Colors.mix(Colors.MUTED, Colors.TEXT, hover);
         if (main) {
             canvas.round(left, top, wide, high, 7, Colors.mix(Colors.TEXT, 0xFFFFFFFF, hover));

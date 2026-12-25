@@ -2,6 +2,9 @@
 package dev.veyra.core.visual;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import dev.veyra.core.VeyraClient;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,9 +26,14 @@ public final class Paint {
 
     /** Keeps an image under a name, in the place of the one that was there. The image is closed. */
     public static Identifier put(String name, NativeImage image) {
+        return put(name, image, RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST));
+    }
+
+    /** The same, for a texture that is not drawn dot by dot. */
+    public static Identifier put(String name, NativeImage image, GpuSampler sampler) {
         Identifier id = VeyraClient.id("painted/" + name);
         try (image) {
-            TextureResources next = TextureResources.from2dImage(id::toString, image);
+            TextureResources next = TextureResources.from2dImage(id::toString, image, sampler);
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(next));
             TextureResources old = KEPT.put(id, next);
             if (old != null) {
@@ -33,6 +41,16 @@ public final class Paint {
             }
         }
         return id;
+    }
+
+    /** Forgets an image that is not going to be drawn again. */
+    public static void drop(String name) {
+        Identifier id = VeyraClient.id("painted/" + name);
+        TextureResources old = KEPT.remove(id);
+        if (old != null) {
+            Minecraft.getInstance().getTextureManager().release(id);
+            old.close();
+        }
     }
 
     public static @Nullable NativeImage read(Path file) {

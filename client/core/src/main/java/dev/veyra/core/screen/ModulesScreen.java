@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.Window;
 import dev.veyra.core.VeyraClient;
 import dev.veyra.core.modules.Module;
 import dev.veyra.core.modules.Modules;
+import dev.veyra.core.modules.Preset;
 import dev.veyra.core.option.Option;
 import dev.veyra.core.option.Picture;
 import dev.veyra.core.ui.Canvas;
@@ -39,7 +40,7 @@ public final class ModulesScreen extends Screen {
     private static final int HEAD = 60;
     private static final int SPACE = 18;
     private static final int GAP = 10;
-    private static final int ROW = 34;
+    private static final int ROW = 32;
     private static final int INNER = 28;
 
     /** How fast things go where they have to be: the larger, the sooner. */
@@ -62,6 +63,7 @@ public final class ModulesScreen extends Screen {
     private SideRow move;
     private SideRow allOff;
     private IconPress close;
+    private @Nullable Shop shop;
     private @Nullable Details details;
     private String wanted = "";
     private int left;
@@ -100,6 +102,10 @@ public final class ModulesScreen extends Screen {
         places.clear();
         Details shown = details;
         details = null;
+        String near = shop == null ? null : shop.near();
+        if (shop != null) {
+            shop.close();
+        }
         search = addRenderableWidget(new SearchBox(Component.translatable("veyra.modules.search"), this::find));
         search.setValue(wanted);
         for (int i = 0; i < Section.ALL.size(); i++) {
@@ -112,7 +118,7 @@ public final class ModulesScreen extends Screen {
                     () -> (int) Modules.ALL.stream()
                             .filter(module -> module.on() && section.has().test(module))
                             .count(),
-                    () -> index == last && wanted.isEmpty(),
+                    () -> index == last && (wanted.isEmpty() || section.presets()),
                     () -> visit(index))));
         }
         for (Module module : Modules.ALL) {
@@ -123,6 +129,10 @@ public final class ModulesScreen extends Screen {
             addRenderableWidget(card.star);
             addRenderableWidget(card);
         }
+        shop = new Shop(this::addRenderableWidget);
+        if (near != null) {
+            shop.open(near);
+        }
         move = addRenderableWidget(new SideRow(
                 Icon.MOVE,
                 false,
@@ -131,13 +141,12 @@ public final class ModulesScreen extends Screen {
                 () -> false,
                 () -> minecraft.gui.setScreen(new MoveScreen(parent))));
         allOff = addRenderableWidget(new SideRow(
-                Icon.OFF,
-                false,
-                Component.translatable("veyra.modules.off"),
-                () -> 0,
-                () -> false,
-                () -> Modules.ALL.forEach(module -> Modules.turn(module, false))));
-        close = addRenderableWidget(new IconPress(Icon.CLOSE, 20, Component.translatable("gui.close"), this::onClose));
+                Icon.OFF, false, Component.translatable("veyra.modules.off"), () -> 0, () -> false, () -> {
+                    Modules.ALL.forEach(module -> Modules.turn(module, false));
+                    shop.check();
+                }));
+        close = addRenderableWidget(
+                new IconPress(Icon.CLOSE, 20, Component.translatable("veyra.close"), this::onClose));
         if (shown != null) {
             choose(shown.module);
         }
@@ -161,6 +170,11 @@ public final class ModulesScreen extends Screen {
 
     private void visit(int place) {
         last = place;
+        shop.leave();
+        shop.check();
+        if (Section.ALL.get(place).presets()) {
+            opened = false;
+        }
         search.setValue("");
         scrollTo = 0;
     }
@@ -178,10 +192,21 @@ public final class ModulesScreen extends Screen {
     }
 
     private boolean fits(Module module) {
-        return wanted.isEmpty()
-                ? Section.ALL.get(last).has().test(module)
-                : plain(module.name().getString() + " " + module.about().getString())
-                        .contains(wanted);
+        return !presets()
+                && (wanted.isEmpty()
+                        ? Section.ALL.get(last).has().test(module)
+                        : plain(module.name().getString() + " " + module.about().getString())
+                                .contains(wanted));
+    }
+
+    private boolean fits(Preset preset) {
+        return plain(preset.name().getString() + " " + preset.about().getString())
+                .contains(wanted);
+    }
+
+    /** Whether the presets are what is seen. */
+    private static boolean presets() {
+        return Section.ALL.get(last).presets();
     }
 
     /** Shows how to change a module, or stops showing it if it was already there. */
@@ -267,7 +292,14 @@ public final class ModulesScreen extends Screen {
         }
         int listTop = top + px(HEAD, unit);
         int listHeight = high - px(HEAD, unit) - 1;
-        longest = Math.max(0, Math.ceilDiv(count, across) * (tall + gap) - gap + space - listHeight);
+        int length = Math.ceilDiv(count, across) * (tall + gap) - gap + space;
+        int lengthOfShop = shop.arrange(
+                presets(), this::fits, listLeft, listTop, wide - px(SIDE, unit), listHeight, Math.round(scroll), unit);
+        if (presets()) {
+            length = shop.isNear() ? 0 : lengthOfShop;
+            count = lengthOfShop > 0 ? 1 : 0;
+        }
+        longest = Math.max(0, length - listHeight);
         scrollTo = Math.clamp(scrollTo, 0, longest);
         scroll += (scrollTo - scroll) * follow;
         Card.Between seen = new Card.Between(listTop, listTop + listHeight);
@@ -281,9 +313,10 @@ public final class ModulesScreen extends Screen {
         int searchWidth = px(210, unit);
         int free = Math.round(px(56, unit) + (column + px(6, unit) - px(56, unit)) * out);
         heading.set(
-                wanted.isEmpty()
+                wanted.isEmpty() || presets()
                         ? Section.ALL.get(last).title().getString()
                         : Component.translatable("veyra.modules.found").getString());
+        search.hint(Component.translatable(presets() ? "veyra.presets.search" : "veyra.modules.search"));
         search.put(left + wide - free - searchWidth, top + px(13, unit), searchWidth, px(34, unit));
         if (details != null) {
             details.put(left + wide - slide, top, high, unit);
@@ -321,7 +354,10 @@ public final class ModulesScreen extends Screen {
         canvas.rect(side, top + 1, 1, high - 2, Colors.LINE);
         canvas.text(heading, side + canvas.px(SPACE), top + canvas.px(HEAD) / 2, Colors.TEXT);
         if (empty.smooth() > 0) {
-            nothing.set(Component.translatable(wanted.isEmpty() ? "veyra.modules.no_stars" : "veyra.modules.nothing")
+            nothing.set(Component.translatable(
+                            presets()
+                                    ? "veyra.presets.nothing"
+                                    : wanted.isEmpty() ? "veyra.modules.no_stars" : "veyra.modules.nothing")
                     .getString());
             canvas.faint(empty.smooth());
             canvas.text(nothing, side + canvas.px(SPACE), top + canvas.px(HEAD + 24), Colors.MUTED);
@@ -338,6 +374,7 @@ public final class ModulesScreen extends Screen {
                 card.star.extractRenderState(graphics);
             }
         }
+        shop.draw(graphics, seen);
         graphics.disableScissor();
         places.forEach(place -> place.extractRenderState(graphics));
         move.extractRenderState(graphics);
@@ -362,7 +399,7 @@ public final class ModulesScreen extends Screen {
         canvas.icon(Icon.MARK_RIGHT, x, middle - canvas.px(20) / 2, Colors.TEXT & 0xFFFFFF | 0x80000000);
         canvas.text(brand, x + canvas.px(28), middle, Colors.TEXT);
         SideRow here = places.get(last);
-        if (wanted.isEmpty()) {
+        if (wanted.isEmpty() || presets()) {
             canvas.round(here.left, top + Math.round(mark), here.wide, here.high, 7, Colors.RAISED);
         }
         int foot = top + high - canvas.px(62);
@@ -437,6 +474,10 @@ public final class ModulesScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (event.isEscape() && presets() && shop.isNear()) {
+            shop.leave();
+            return true;
+        }
         if (VeyraClient.OPEN.matches(event)) {
             onClose();
             return true;
@@ -447,6 +488,9 @@ public final class ModulesScreen extends Screen {
     @Override
     public void removed() {
         Modules.save();
+        if (shop != null) {
+            shop.close();
+        }
     }
 
     @Override

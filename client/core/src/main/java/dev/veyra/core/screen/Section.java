@@ -16,11 +16,18 @@ import net.minecraft.network.chat.Component;
  * @param first whether there is a space before it
  */
 record Section(Icon icon, Component title, Predicate<Module> has, boolean inner, boolean first) {
+    private static final Icon PRESETS = Icon.PRESETS;
     static final List<Section> ALL = all();
+
+    /** The one with whole looks, and not modules. */
+    boolean presets() {
+        return icon == PRESETS;
+    }
 
     private static List<Section> all() {
         List<Section> all = new ArrayList<>();
         all.add(new Section(Icon.ALL, Component.translatable("veyra.section.all"), module -> true, false, false));
+        all.add(new Section(PRESETS, Component.translatable("veyra.presets"), module -> false, false, false));
         all.add(new Section(Icon.STAR, Component.translatable("veyra.section.stars"), Module::star, false, false));
         all.add(new Section(
                 Icon.VISUALS,

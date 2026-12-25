@@ -207,21 +207,7 @@ public final class Modules {
     public static void start(Path settings) {
         file = settings;
         try {
-            Settings saved = Settings.read(file);
-            for (Module module : ALL) {
-                module.turn(saved.on().contains(module.id()));
-                module.star(saved.stars().contains(module.id()));
-                Map<String, JsonElement> chosen = saved.options().getOrDefault(module.id(), Map.of());
-                for (Option option : module.options()) {
-                    JsonElement value = chosen.get(option.id());
-                    if (value != null) {
-                        option.load(value);
-                    }
-                }
-                if (module instanceof HudModule hud) {
-                    hud.place(saved.places().get(module.id()));
-                }
-            }
+            take(Settings.read(file));
         } catch (IOException err) {
             VeyraClient.LOG.warn("The modules' settings could not be read", err);
         }
@@ -258,6 +244,29 @@ public final class Modules {
         });
     }
 
+    static void take(Settings saved) {
+        for (Module module : ALL) {
+            module.turn(saved.on().contains(module.id()));
+            module.star(saved.stars().contains(module.id()));
+            Map<String, JsonElement> chosen = saved.options().getOrDefault(module.id(), Map.of());
+            for (Option option : module.options()) {
+                JsonElement value = chosen.get(option.id());
+                if (value != null) {
+                    option.load(value);
+                }
+            }
+            if (module instanceof HudModule hud) {
+                hud.place(saved.places().get(module.id()));
+            }
+        }
+    }
+
+    /** Many of them have changed together. */
+    static void changed() {
+        list();
+        save();
+    }
+
     public static void turn(Module module, boolean on) {
         module.turn(on);
         list();
@@ -270,26 +279,30 @@ public final class Modules {
 
     public static void save() {
         try {
-            Map<String, Map<String, JsonElement>> options = new TreeMap<>();
-            for (Module module : ALL) {
-                Map<String, JsonElement> chosen = new TreeMap<>();
-                module.options().forEach(option -> chosen.put(option.id(), option.save()));
-                if (!chosen.isEmpty()) {
-                    options.put(module.id(), chosen);
-                }
-            }
-            new Settings(
-                            names(Module::on),
-                            names(Module::star),
-                            ALL.stream()
-                                    .filter(HudModule.class::isInstance)
-                                    .map(HudModule.class::cast)
-                                    .collect(Collectors.toMap(Module::id, HudModule::place)),
-                            options)
-                    .write(file);
+            now().write(file);
         } catch (IOException err) {
             VeyraClient.LOG.warn("The modules' settings could not be saved", err);
         }
+    }
+
+    /** Everything as it is chosen now. */
+    static Settings now() {
+        Map<String, Map<String, JsonElement>> options = new TreeMap<>();
+        for (Module module : ALL) {
+            Map<String, JsonElement> chosen = new TreeMap<>();
+            module.options().forEach(option -> chosen.put(option.id(), option.save()));
+            if (!chosen.isEmpty()) {
+                options.put(module.id(), chosen);
+            }
+        }
+        return new Settings(
+                names(Module::on),
+                names(Module::star),
+                ALL.stream()
+                        .filter(HudModule.class::isInstance)
+                        .map(HudModule.class::cast)
+                        .collect(Collectors.toMap(Module::id, HudModule::place)),
+                options);
     }
 
     private static List<String> names(Predicate<Module> which) {

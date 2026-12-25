@@ -34,6 +34,11 @@ final class SearchBox extends EditBox {
         setResponder(changed);
     }
 
+    void hint(Component name) {
+        hint.set(name.getString());
+        setMessage(name);
+    }
+
     void put(int newLeft, int newTop, int newWide, int newHigh) {
         left = newLeft;
         top = newTop;

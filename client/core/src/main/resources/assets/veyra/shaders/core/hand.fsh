@@ -17,7 +17,7 @@ layout(location = 0) out vec4 fragColor;
 // TextureMat, one column for each: the light, the fire, the past and the blade. Each has two colours, packed, and how
 // strong it is. The last number of the first is the style and of the second the seconds.
 vec3 color(float packed) {
-    int c = int(packed + 0.5);
+    int c = int(packed);
     return vec3((c >> 16) & 255, (c >> 8) & 255, c & 255) / 255.0;
 }
 

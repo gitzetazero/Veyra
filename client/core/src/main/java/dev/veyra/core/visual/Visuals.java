@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.Util;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import org.joml.Vector3f;
@@ -17,8 +18,8 @@ import org.jspecify.annotations.Nullable;
 
 /** Puts the light of all the visual modules in the world, with a single call to the graphics card. */
 public final class Visuals {
-    /** Not from the game, which changes its clock while it starts. */
-    private static final long START = System.nanoTime();
+    /** Taken the first time it is needed: the game changes its clock while it starts. */
+    private static long start;
 
     private static final Glow GLOW = new Glow();
 
@@ -32,7 +33,11 @@ public final class Visuals {
 
     /** Seconds since the game started. */
     public static float now() {
-        return (System.nanoTime() - START) / 1e9F;
+        long nanos = Util.getNanos();
+        if (start == 0) {
+            start = nanos;
+        }
+        return (nanos - start) / 1e9F;
     }
 
     public static void start() {

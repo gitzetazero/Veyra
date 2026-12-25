@@ -85,15 +85,24 @@ public final class Tint extends Option {
 
     @Override
     public JsonElement save() {
+        String pair = index < PAIRS.size() ? PAIRS.get(index).id : index == RAINBOW ? "rainbow" : "own";
+        JsonObject saved = named(pair).getAsJsonObject();
+        if (index == OWN) {
+            saved.addProperty("hue", hue);
+        }
+        return saved;
+    }
+
+    /** One of the pairs that have a name, as it is saved. */
+    public static JsonElement named(String pair) {
         JsonObject saved = new JsonObject();
-        saved.addProperty("pair", index < PAIRS.size() ? PAIRS.get(index).id : index == RAINBOW ? "rainbow" : "own");
-        saved.addProperty("hue", hue);
+        saved.addProperty("pair", pair);
         return saved;
     }
 
     @Override
     public void load(JsonElement saved) {
-        if (!(saved instanceof JsonObject object) || !object.has("pair") || !object.has("hue")) {
+        if (!(saved instanceof JsonObject object) || !object.has("pair")) {
             return;
         }
         String pair = object.get("pair").getAsString();
@@ -107,6 +116,8 @@ public final class Tint extends Option {
         } else if (pair.equals("own")) {
             index = OWN;
         }
-        hue(object.get("hue").getAsFloat());
+        if (object.has("hue")) {
+            hue(object.get("hue").getAsFloat());
+        }
     }
 }

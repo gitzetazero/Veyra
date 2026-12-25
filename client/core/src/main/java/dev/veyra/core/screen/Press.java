@@ -21,6 +21,7 @@ abstract class Press extends AbstractButton {
     private int from = Integer.MIN_VALUE;
 
     private int until = Integer.MAX_VALUE;
+    private float seen = 1;
 
     Press(Component name, Runnable action) {
         super(0, 0, 0, 0, name);
@@ -34,7 +35,14 @@ abstract class Press extends AbstractButton {
 
     /** How visible it is by itself. */
     float seen() {
-        return 1;
+        return seen;
+    }
+
+    /** Whether it can be pressed, and how visible it is meanwhile. */
+    final void show(boolean pressed, float visible) {
+        seen = visible;
+        active = pressed;
+        setVisible(visible > 0);
     }
 
     @Override

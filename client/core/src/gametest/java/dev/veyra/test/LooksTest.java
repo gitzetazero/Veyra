@@ -41,6 +41,9 @@ public final class LooksTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (PhotosTest.WANTED != null || WebTest.WANTED != null) {
+            return;
+        }
         context.getInput().resizeWindow(1920, 1080);
         context.runOnClient(client ->
                 client.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0));
