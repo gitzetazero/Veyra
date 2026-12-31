@@ -31,7 +31,7 @@ url = "2.5.8"
 
 # Distributions do not agree on which OpenSSL they have, so on Linux it takes its own TLS inside.
 [target.'cfg(target_os = "linux")'.dependencies]
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 tar = { version = "0.4.47", default-features = false }
 ureq = { version = "3.6.0", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
 

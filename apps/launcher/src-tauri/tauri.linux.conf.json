@@ -4,13 +4,15 @@
     "targets": ["appimage", "deb", "rpm", "pacman"],
     "linux": {
       "deb": {
+        "depends": ["libxtst6"],
         "recommends": ["gnome-keyring | kwalletmanager", "x11-xserver-utils"]
       },
       "rpm": {
+        "depends": ["libXtst.so.6()(64bit)"],
         "recommends": ["xrandr"]
       },
       "pacman": {
-        "depends": ["polkit", "xorg-xrandr"],
+        "depends": ["libxtst", "polkit", "xorg-xrandr"],
         "optdepends": ["gnome-keyring: to keep sign-ins", "kwallet: to keep sign-ins, on KDE"]
       }
     }

@@ -242,7 +242,7 @@ impl Default for Http {
         #[cfg(target_os = "linux")]
         {
             // If there is one already, it is fine too.
-            let _ = rustls::crypto::ring::default_provider().install_default();
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         }
         // The system's own TLS, except on Linux, where each distribution has another. Always the system's certificates.
         let tls = if cfg!(target_os = "linux") {
