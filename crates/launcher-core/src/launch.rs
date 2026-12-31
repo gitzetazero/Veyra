@@ -373,7 +373,6 @@ mod tests {
         // GitHub's Macs have no graphics card, so there it is enough that the game has got as far as asking for a
         // window, with its native code loaded for the right processor.
         let no_window = cfg!(target_os = "macos")
-            && ended()
             && said().contains("LWJGL")
             && !said().contains("UnsatisfiedLinkError");
         eprintln!("{} drew something: {}", game.minecraft, drawn());

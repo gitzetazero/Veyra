@@ -139,7 +139,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 x11-xserver-utils
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers x11-xserver-utils
       - if: runner.os == 'Linux'
         run: xvfb-run -s '-screen 0 1280x800x24' cargo test opens_${{ matrix.game }} -- --ignored --nocapture
       - if: runner.os == 'macOS'
