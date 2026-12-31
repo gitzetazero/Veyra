@@ -239,12 +239,22 @@ pub struct Http(ureq::Agent);
 
 impl Default for Http {
     fn default() -> Self {
+        #[cfg(target_os = "linux")]
+        {
+            // If there is one already, it is fine too.
+            let _ = rustls::crypto::ring::default_provider().install_default();
+        }
+        // The system's own TLS, except on Linux, where each distribution has another. Always the system's certificates.
+        let tls = if cfg!(target_os = "linux") {
+            TlsProvider::Rustls
+        } else {
+            TlsProvider::NativeTls
+        };
         let config = ureq::Agent::config_builder()
             .https_only(true)
-            // The system's own TLS and certificates.
             .tls_config(
                 TlsConfig::builder()
-                    .provider(TlsProvider::NativeTls)
+                    .provider(tls)
                     .root_certs(RootCerts::PlatformVerifier)
                     .build(),
             )

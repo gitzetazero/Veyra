@@ -22,7 +22,7 @@ case " $ID ${ID_LIKE-} " in
   *suse*)
     zypper --non-interactive refresh
     zypper --non-interactive install --allow-unsigned-rpm out/Veyra.rpm
-    zypper --non-interactive install xorg-x11-server-Xvfb /usr/bin/dbus-run-session Mesa-dri Mesa-libGL1 Mesa-libEGL1 procps
+    zypper --non-interactive install xorg-x11-server-Xvfb dbus-1-daemon dbus-1-tools Mesa-dri Mesa-libGL1 Mesa-libEGL1 procps
     ;;
   *fedora*)
     dnf install -y out/Veyra.rpm
