@@ -5,10 +5,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Veyra, the small launcher for Minecraft: Java Edition</title>
-    <meta name="description" content="One small window with all your Minecraft instances. Free, open source, no ads and no telemetry. For Windows 10 and 11." />
+    <meta name="description" content="One small window with all your Minecraft instances. Free, open source, no ads and no telemetry. For Windows, Mac and Linux." />
     <meta name="theme-color" content="#f0f0ef" />
     <meta property="og:title" content="Veyra, the small launcher for Minecraft: Java Edition" />
-    <meta property="og:description" content="One small window with all your Minecraft instances. Free, open source, no ads and no telemetry. For Windows 10 and 11." />
+    <meta property="og:description" content="One small window with all your Minecraft instances. Free, open source, no ads and no telemetry. For Windows, Mac and Linux." />
     <meta property="og:image" content="https://gitzetazero.github.io/Veyra/assets/banner.png" />
     <meta property="og:url" content="https://gitzetazero.github.io/Veyra/" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -34,6 +34,10 @@
             <p>One window with all your instances. Open it, press Play, and that is it.</p>
             <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-setup.exe">Download for Windows</a>
             <p class="needs">Free. Windows 10 or 11, 64-bit.</p>
+            <ul class="others" aria-label="Other systems">
+              <li>Mac: <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-apple-silicon.dmg">Apple Silicon</a> or <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-intel.dmg">Intel</a></li>
+              <li>Linux: <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.AppImage">AppImage</a> or <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.deb">.deb</a></li>
+            </ul>
           </div>
           <img class="window" src="assets/library-en.png" width="440" height="600" alt="The Veyra window: VEYRA with a Play button, Horizon and two versions of Minecraft." />
         </div>
@@ -148,10 +152,12 @@
         <dl>
           <dt>Why does Windows warn me?</dt>
           <dd>The installer does not have a Windows certificate yet. If you see “Windows protected your PC”, choose More info and then Run anyway. The checksum is on the release page.</dd>
+          <dt>Why does my Mac not open it?</dt>
+          <dd>Veyra does not have a certificate from Apple yet. Move it to Applications and try to open it. Then go to System Settings, Privacy &amp; Security, and choose Open Anyway. You only do it once.</dd>
           <dt>Does it update itself?</dt>
           <dd>It tells you when there is a new version and installs it when you press Update.</dd>
-          <dt>Is there a version for Mac or Linux?</dt>
-          <dd>Not for now. Only Windows, 64-bit.</dd>
+          <dt>What do I need on Mac or Linux?</dt>
+          <dd>On a Mac, macOS 13 or newer. With Apple Silicon, Minecraft versions before 1.19 also need Rosetta, which is free. On Linux, a 64-bit Intel or AMD processor and a password store such as GNOME Keyring or KWallet, to keep your sign-in.</dd>
           <dt>Can I see how it is made?</dt>
           <dd>Yes. It is written in Rust and <a href="https://github.com/gitzetazero/Veyra">all the code is on GitHub</a>, under the GPL-3.0 licence.</dd>
         </dl>
@@ -162,6 +168,10 @@
           <h2>Try it</h2>
           <p>A few megabytes to download, and no administrator rights needed.</p>
           <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-setup.exe">Download for Windows</a>
+          <ul class="others" aria-label="Other systems">
+            <li>Mac: <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-apple-silicon.dmg">Apple Silicon</a> or <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-intel.dmg">Intel</a></li>
+            <li>Linux: <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.AppImage">AppImage</a> or <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.deb">.deb</a></li>
+          </ul>
         </div>
       </div>
     </main>
