@@ -412,13 +412,11 @@ mod tests {
         open_minecraft("1.20.1")
     }
 
-    /// Old versions of JNA end the game on macOS when the paths they look in are too long.
+    /// The first with a JNA that ends the game on macOS.
     #[test]
     #[ignore = "downloads and opens Minecraft"]
-    fn opens_long_name() -> Result {
-        let mut game = Game::new(&"a".repeat(40), "Long", Source::Mojang, 2);
-        game.minecraft = "1.20.1".into();
-        open(game)
+    fn opens_1_17() -> Result {
+        open_minecraft("1.17.1")
     }
 
     /// With Fabric and its mods.

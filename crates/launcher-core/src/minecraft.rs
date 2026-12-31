@@ -320,7 +320,47 @@ impl Library {
     }
 }
 
+/// The first JNA that does not end the game on macOS when a library is not where it looks first, as the ones Minecraft
+/// asks for are not. This copy is Mojang's, from Minecraft 1.21.1.
+const MENDED_JNA: &str = "5.14.0";
+const MENDED_JNA_FILES: [(&str, &str, u64); 2] = [
+    (
+        "net.java.dev.jna:jna",
+        "67bf3eaea4f0718cb376a181a629e5f88fa1c9dd",
+        1_878_533,
+    ),
+    (
+        "net.java.dev.jna:jna-platform",
+        "28934d48aed814f11e4c584da55c49fa7032b31b",
+        1_369_287,
+    ),
+];
+
 impl Version {
+    /// Replaces the JNA of Minecraft 1.17 to 1.20.1, which ends the game on macOS. Older versions have JNA 3 or 4, which
+    /// this one cannot stand in for.
+    pub fn mend_jna(&mut self) {
+        for library in &mut self.libraries {
+            let mended = MENDED_JNA_FILES.iter().find(|(name, ..)| {
+                let version = library.name.strip_prefix(name);
+                let version = version.and_then(|v| v.strip_prefix(":5."));
+                let minor = version.and_then(|v| v.split('.').next()?.parse::<u32>().ok());
+                minor.is_some_and(|minor| minor < 13)
+            });
+            if let Some((name, sha1, size)) = mended {
+                *library = Library {
+                    name: format!("{name}:{MENDED_JNA}"),
+                    downloads: LibraryDownloads::default(),
+                    natives: BTreeMap::new(),
+                    rules: std::mem::take(&mut library.rules),
+                    url: None,
+                    sha1: Some((*sha1).into()),
+                    size: Some(*size),
+                };
+            }
+        }
+    }
+
     /// The version file, kept on disk once downloaded.
     pub fn load(http: &Http, folders: &Folders, id: &str) -> Result<Self> {
         let path = files::join(&folders.versions(), &format!("{id}/{id}.json"))?;
@@ -698,6 +738,38 @@ mod tests {
         assert!(new.knows_apple_silicon());
         assert!(!new.java().intel);
         new.java().check()
+    }
+
+    #[test]
+    fn only_the_jna_that_ends_the_game_is_replaced() -> Result {
+        let mut version: Version = parse(
+            r#"{"id":"1.20.1","mainClass":"m","libraries":[
+            {"name":"net.java.dev.jna:jna:5.12.1","downloads":{"artifact":{"url":"old","path":"old.jar"}}},
+            {"name":"net.java.dev.jna:jna-platform:5.8.0"},{"name":"net.java.dev.jna:jna:4.4.0"},
+            {"name":"net.java.dev.jna:platform:3.4.0"},{"name":"net.java.dev.jna:jna:5.13.0"},
+            {"name":"net.java.dev.jna:jna:5.19.1-mojang"},{"name":"a:b:5.1.0"}]}"#,
+        );
+        version.mend_jna();
+        let names: Vec<_> = version.libraries.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "net.java.dev.jna:jna:5.14.0",
+                "net.java.dev.jna:jna-platform:5.14.0",
+                "net.java.dev.jna:jna:4.4.0",
+                "net.java.dev.jna:platform:3.4.0",
+                "net.java.dev.jna:jna:5.13.0",
+                "net.java.dev.jna:jna:5.19.1-mojang",
+                "a:b:5.1.0"
+            ]
+        );
+        let first = version.libraries.first();
+        let first = first.map(|l| l.download(&Folders::new("r"))).transpose()?;
+        assert_eq!(
+            first.flatten().map(|d| d.url).as_deref(),
+            Some("https://libraries.minecraft.net/net/java/dev/jna/jna/5.14.0/jna-5.14.0.jar")
+        );
+        Ok(())
     }
 
     #[test]

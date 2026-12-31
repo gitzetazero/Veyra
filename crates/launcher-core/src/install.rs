@@ -72,6 +72,9 @@ pub fn prepare(
         version = version.with_loader(loader.profile.clone());
         list.extend(loader.downloads.iter().cloned());
     }
+    if cfg!(target_os = "macos") {
+        version.mend_jna();
+    }
     list.extend(version.downloads(folders)?);
     list.extend(version.assets(http, folders)?);
     list.extend(minecraft::java_downloads(http, folders, version.java())?);

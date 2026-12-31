@@ -131,7 +131,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        game: ['1_12', '1_16', '1_20', long_name, veyra]
+        game: ['1_12', '1_16', '1_17', '1_20', veyra]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,5 +146,5 @@ jobs:
           SDL_VIDEO_FORCE_EGL: 1
         run: xvfb-run -s '-screen 0 1280x800x24' cargo test opens_${{ matrix.game }} -- --ignored --nocapture
       - if: runner.os == 'macOS'
-        # Where players have it, as some versions depend on how long the path is.
+        # Where players have it. The path has a space, and is as long as theirs.
         run: TMPDIR="$HOME/Library/Application Support" cargo test opens_${{ matrix.game }} -- --ignored --nocapture
