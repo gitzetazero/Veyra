@@ -338,7 +338,7 @@ mod tests {
 
     /// Installs a game as the launcher does, opens it, and closes it when it has drawn something.
     fn open(mut game: Game) -> Result {
-        let temp = TempFolder::new(&format!("open-{}", game.id));
+        let temp = TempFolder::new("open");
         let (folders, http) = (&Folders::new(&temp.0), Http::default());
         let version = install::prepare(&http, folders, &mut game, true, &Job::default())?;
         let folder = folders.game(&game.id)?;
@@ -410,6 +410,15 @@ mod tests {
     #[ignore = "downloads and opens Minecraft"]
     fn opens_1_20() -> Result {
         open_minecraft("1.20.1")
+    }
+
+    /// Old versions of JNA end the game on macOS when the paths they look in are too long.
+    #[test]
+    #[ignore = "downloads and opens Minecraft"]
+    fn opens_long_name() -> Result {
+        let mut game = Game::new(&"a".repeat(40), "Long", Source::Mojang, 2);
+        game.minecraft = "1.20.1".into();
+        open(game)
     }
 
     /// With Fabric and its mods.
