@@ -123,13 +123,15 @@ jobs:
           name: window-${{ matrix.name }}
           path: window.png
 
-  # Installs and opens an old, a middle and a new Minecraft, and VEYRA's with its mods.
+  # Installs and opens some versions of Minecraft, and VEYRA's with its mods. GitHub's Macs have no graphics card, so
+  # there they only get as far as asking for a window.
   play:
     if: ${{ !inputs.release }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        game: ['1_12', '1_16', '1_20', veyra]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -139,6 +141,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 x11-xserver-utils
       - if: runner.os == 'Linux'
-        run: xvfb-run -s '-screen 0 1280x800x24' cargo test opens_ -- --ignored --nocapture
+        run: xvfb-run -s '-screen 0 1280x800x24' cargo test opens_${{ matrix.game }} -- --ignored --nocapture
       - if: runner.os == 'macOS'
-        run: cargo test opens_ -- --ignored --nocapture
+        run: cargo test opens_${{ matrix.game }} -- --ignored --nocapture

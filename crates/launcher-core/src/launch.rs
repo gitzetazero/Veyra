@@ -337,8 +337,10 @@ mod tests {
     }
 
     /// Installs a game as the launcher does, opens it, and closes it when it has drawn something.
-    fn open(folders: &Folders, http: &Http, mut game: Game) -> Result {
-        let version = install::prepare(http, folders, &mut game, true, &Job::default())?;
+    fn open(mut game: Game) -> Result {
+        let temp = TempFolder::new(&format!("open-{}", game.id));
+        let (folders, http) = (&Folders::new(&temp.0), Http::default());
+        let version = install::prepare(&http, folders, &mut game, true, &Job::default())?;
         let folder = folders.game(&game.id)?;
         // Nobody wants to hear it.
         files::write(&folder.join("options.txt"), b"soundCategory_master:0.0\n")?;
@@ -368,7 +370,14 @@ mod tests {
         // All its textures are put together once it has a window.
         let drawn = || said().contains("-atlas");
         wait(180, &mut || drawn() || ended());
-        let opened = drawn();
+        // GitHub's Macs have no graphics card, so there it is enough that the game has got as far as asking for a
+        // window, with its native code loaded for the right processor.
+        let no_window = cfg!(target_os = "macos")
+            && ended()
+            && said().contains("LWJGL")
+            && !said().contains("UnsatisfiedLinkError");
+        eprintln!("{} drew something: {}", game.minecraft, drawn());
+        let opened = drawn() || no_window;
         ask_to_close(pid, false);
         let closed = wait(60, &mut ended);
         if !closed {
@@ -380,19 +389,35 @@ mod tests {
         Ok(())
     }
 
+    fn open_minecraft(id: &str) -> Result {
+        let mut game = Game::new(id, id, Source::Mojang, 2);
+        game.minecraft = id.into();
+        open(game)
+    }
+
     #[test]
     #[ignore = "downloads and opens Minecraft"]
-    fn opens_old_and_new_versions() -> Result {
-        let temp = TempFolder::new("open");
-        let (folders, http) = (Folders::new(&temp.0), Http::default());
-        for id in ["1.12.2", "1.16.5", "1.20.1"] {
-            let mut game = Game::new(id, id, Source::Mojang, 2);
-            game.minecraft = id.into();
-            open(&folders, &http, game)?;
-            eprintln!("{id} opened and closed");
-        }
-        // With Fabric and its mods.
-        open(&folders, &http, official::game(2))
+    fn opens_1_12() -> Result {
+        open_minecraft("1.12.2")
+    }
+
+    #[test]
+    #[ignore = "downloads and opens Minecraft"]
+    fn opens_1_16() -> Result {
+        open_minecraft("1.16.5")
+    }
+
+    #[test]
+    #[ignore = "downloads and opens Minecraft"]
+    fn opens_1_20() -> Result {
+        open_minecraft("1.20.1")
+    }
+
+    /// With Fabric and its mods.
+    #[test]
+    #[ignore = "downloads and opens Minecraft"]
+    fn opens_veyra() -> Result {
+        open(official::game(2))
     }
 
     #[test]
