@@ -5,6 +5,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { connect } from './backend';
+import { IS_MAC } from './WindowControls';
+
+// macOS draws its own window buttons, on the left of the title bar (tauri.macos.conf.json).
+if (IS_MAC) document.documentElement.dataset.system = 'mac';
 
 const root = document.getElementById('root');
 if (root) {

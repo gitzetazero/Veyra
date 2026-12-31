@@ -151,11 +151,15 @@ export const es_es: Messages = {
   'error.disk': 'No se ha podido escribir en el disco. Comprueba que quede espacio.',
   'error.corrupt': 'Un archivo ha llegado dañado. Vuelve a intentarlo.',
   'error.unsupported': 'Veyra todavía no puede instalar esto.',
+  'error.rosetta':
+    'Esta versión necesita Rosetta, de Apple. Abre Terminal, escribe «softwareupdate --install-rosetta» y vuelve a intentarlo.',
   'error.process': 'El juego se ha cerrado por un error.',
   'error.signIn': 'Inicia sesión para jugar.',
   'error.notOwned': 'Esa cuenta de Microsoft no tiene Minecraft.',
   'error.xbox': 'Xbox no deja entrar a esa cuenta. Entra una vez en xbox.com y vuelve a intentarlo.',
   'error.vault': 'El sistema no ha podido guardar tu sesión.',
+  'error.keyring':
+    'Tu sistema no tiene un almacén de contraseñas donde guardar tu sesión. Instala GNOME Keyring o KWallet y vuelve a intentarlo.',
   'error.needsPremium': 'Antes inicia sesión con una cuenta Premium.',
   'error.invalidName': 'Usa entre 3 y 16 letras sin acentos, números o guiones bajos.',
   'error.nameTaken': 'Ya tienes una cuenta con ese nombre.',

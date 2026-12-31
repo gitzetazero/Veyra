@@ -23,11 +23,13 @@ pub async fn install(handle: &AppHandle) -> Answer {
     let launcher = launcher(handle);
     launcher.begin_update().or_code()?;
     let result = download_and_install(handle, &launcher).await;
-    launcher.end_update().or_code()?;
-    if !result? {
-        launcher.offer_update(None).or_code()?;
+    if result == Ok(true) {
+        // On Windows the installer has already closed this one. The others only change its files.
+        handle.restart();
     }
-    Ok(())
+    launcher.end_update().or_code()?;
+    result?;
+    launcher.offer_update(None).or_code()
 }
 
 /// Returns false if the version that was on offer is no longer there.

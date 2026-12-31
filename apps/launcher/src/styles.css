@@ -49,6 +49,7 @@ body {
     sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -111,6 +112,11 @@ svg {
   flex: none;
   height: 44px;
   padding-inline-start: var(--edge);
+}
+
+/* The buttons of macOS are there, whichever way the language is read. */
+[data-system='mac'] .titlebar {
+  padding-left: 84px;
 }
 
 .brand {
@@ -398,6 +404,7 @@ svg {
   font-size: 24px;
   font-weight: 650;
   letter-spacing: 0.08em;
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -595,6 +602,15 @@ svg {
 
 .row-featured .row-name {
   font-size: 17px;
+}
+
+/* Older systems cannot place it there. */
+@supports not (anchor-name: --a) {
+  .accounts-below {
+    inset: 0;
+    height: fit-content;
+    margin: auto;
+  }
 }
 
 /* Over the second line of the row's text, which is itself a button. */

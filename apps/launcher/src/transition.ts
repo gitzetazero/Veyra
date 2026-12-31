@@ -2,7 +2,7 @@
 // Moves from one screen to another. The browser animates two pictures of the window, so the screens do no extra work.
 import { flushSync } from 'react-dom';
 
-/** Whether Windows asks for less movement. */
+/** Whether the system asks for less movement. */
 export const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The parts of a row that also are at the top of the instance's page, and what they are called there (styles.css). */
