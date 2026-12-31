@@ -1,10 +1,17 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
-    "targets": ["appimage", "deb"],
+    "targets": ["appimage", "deb", "rpm", "pacman"],
     "linux": {
       "deb": {
-        "recommends": ["gnome-keyring | kwalletmanager"]
+        "recommends": ["gnome-keyring | kwalletmanager", "x11-xserver-utils"]
+      },
+      "rpm": {
+        "recommends": ["xrandr"]
+      },
+      "pacman": {
+        "depends": ["polkit", "xorg-xrandr"],
+        "optdepends": ["gnome-keyring: to keep sign-ins", "kwallet: to keep sign-ins, on KDE"]
       }
     }
   }

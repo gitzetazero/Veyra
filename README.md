@@ -14,7 +14,12 @@
 | Windows | `Veyra-setup.exe` | Windows 10 or 11, 64-bit |
 | Mac with Apple Silicon | `Veyra-apple-silicon.dmg` | macOS 13. Minecraft before 1.19 also needs [Rosetta](https://support.apple.com/102527) |
 | Mac with Intel | `Veyra-intel.dmg` | macOS 13 |
-| Linux | `Veyra.AppImage` or `Veyra.deb` | 64-bit Intel or AMD, and a password store such as GNOME Keyring or KWallet |
+| CachyOS, Arch, EndeavourOS, Manjaro | `Veyra.pkg.tar.zst` | Install it with `sudo pacman -U Veyra.pkg.tar.zst` |
+| Linux Mint, Ubuntu, Debian, Pop!_OS, Zorin, MX | `Veyra.deb` | Ubuntu 22.04, Debian 12 or newer |
+| Fedora, Nobara, openSUSE Tumbleweed | `Veyra.rpm` | A version that is still supported |
+| SteamOS, Bazzite and any other Linux | `Veyra.AppImage` | Make it executable and open it. On SteamOS, in desktop mode |
+
+On Linux, Veyra needs a 64-bit Intel or AMD processor, and a password store such as GNOME Keyring or KWallet to keep your sign-in.
 
 Veyra does not have a certificate from Apple yet. The first time, macOS only opens it from System Settings → Privacy & Security → Open Anyway.
 

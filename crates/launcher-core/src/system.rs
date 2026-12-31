@@ -4,8 +4,14 @@
 use std::{
     env,
     ffi::{OsStr, OsString},
+    fs,
     path::Path,
     process::Command,
+};
+
+use crate::{
+    error::{Error, Result},
+    files,
 };
 
 /// Call it before starting any program, so that it starts as if the player had opened it.
@@ -21,6 +27,24 @@ pub(crate) fn prepare(command: &mut Command) {
         && let Some(image) = env::var_os("APPDIR")
     {
         leave(command, Path::new(&image));
+    }
+}
+
+/// Installs a package of Arch Linux, which is kept in `folder` meanwhile. It asks for the administrator's password.
+pub(crate) fn install_arch_package(folder: &Path, package: &[u8]) -> Result {
+    let path = folder.join("update.pkg.tar.zst");
+    files::write(&path, package)?;
+    let mut command = Command::new("pkexec");
+    command.args(["pacman", "-U", "--noconfirm"]).arg(&path);
+    prepare(&mut command);
+    let status = command.status();
+    // It is not needed any more. If it cannot be deleted, the next one takes its place.
+    let _ = fs::remove_file(&path);
+    let status = status.map_err(|err| Error::Process("pkexec".into(), err.to_string()))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::Process("pacman".into(), status.to_string()))
     }
 }
 
@@ -52,7 +76,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_what_is_inside_the_image_is_taken_out() -> Result<(), env::JoinPathsError> {
+    fn only_what_is_inside_the_image_is_taken_out() -> std::result::Result<(), env::JoinPathsError>
+    {
         let image = Path::new("/tmp/.mount_VEYRA");
         let list = |paths: &[&str]| env::join_paths(paths);
         assert_eq!(

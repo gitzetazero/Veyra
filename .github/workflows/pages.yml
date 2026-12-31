@@ -31,7 +31,7 @@ jobs:
           done
       # A page with a button that leads nowhere is not published. If this fails, publish the release and run it again.
       - run: |
-          for file in Veyra-setup.exe Veyra.AppImage Veyra.deb Veyra-apple-silicon.dmg Veyra-intel.dmg; do
+          for file in Veyra-setup.exe Veyra.AppImage Veyra.deb Veyra.rpm Veyra.pkg.tar.zst Veyra-apple-silicon.dmg Veyra-intel.dmg; do
             curl -fsSIL -o /dev/null "https://github.com/gitzetazero/Veyra/releases/latest/download/$file"
           done
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

@@ -52,7 +52,7 @@ jobs:
           id() { base64 -d | sed -n 2p | base64 -d | od -An -tx1 -j2 -N8; }
           public=$(node -p "require('./apps/launcher/src-tauri/tauri.conf.json').plugins.updater.pubkey" | id)
           test -n "$public"
-          for package in Veyra-setup.exe Veyra.AppImage Veyra.deb Veyra-apple-silicon.app.tar.gz Veyra-intel.app.tar.gz; do
+          for package in Veyra-setup.exe Veyra.AppImage Veyra.deb Veyra.rpm Veyra.pkg.tar.zst Veyra-apple-silicon.app.tar.gz Veyra-intel.app.tar.gz; do
             test "$public" = "$(id < "out/$package.sig")"
           done
       - name: Create the draft
@@ -60,8 +60,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd out
-          # Installed launchers read this file from the latest release that is published. A `.deb` is updated with
-          # another one, and everything else on Linux with the AppImage.
+          # Installed launchers read this file from the latest release that is published. On Linux, each package is updated
+          # with another of its kind.
           node > latest.json <<'EOF'
           const { readFileSync } = require('node:fs');
           const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME } = process.env;
@@ -73,6 +73,8 @@ jobs:
             'windows-x86_64': file('Veyra-setup.exe'),
             'linux-x86_64': file('Veyra.AppImage'),
             'linux-x86_64-deb': file('Veyra.deb'),
+            'linux-x86_64-rpm': file('Veyra.rpm'),
+            'linux-x86_64-pacman': file('Veyra.pkg.tar.zst'),
             'darwin-aarch64': file('Veyra-apple-silicon.app.tar.gz'),
             'darwin-x86_64': file('Veyra-intel.app.tar.gz'),
           };

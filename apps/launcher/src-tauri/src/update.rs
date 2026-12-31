@@ -4,7 +4,10 @@
 
 use std::{sync::Arc, time::Duration};
 
-use tauri::{AppHandle, Manager};
+use tauri::{
+    AppHandle, Manager,
+    utils::{config::BundleType, platform::bundle_type},
+};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 use veyra_launcher_core::launcher::Launcher;
 
@@ -33,7 +36,7 @@ pub async fn install(handle: &AppHandle) -> Answer {
 }
 
 /// Returns false if the version that was on offer is no longer there.
-async fn download_and_install(handle: &AppHandle, launcher: &Launcher) -> Answer<bool> {
+async fn download_and_install(handle: &AppHandle, launcher: &Arc<Launcher>) -> Answer<bool> {
     // Asked again because the launcher may have been open for days.
     let Some(update) = find(handle).await? else {
         return Ok(false);
@@ -49,14 +52,32 @@ async fn download_and_install(handle: &AppHandle, launcher: &Launcher) -> Answer
             let _ = launcher.update_progress(percent);
         }
     };
-    let installed = update.download_and_install(on_chunk, || {}).await;
-    installed.map_err(|err| code(&err))?;
+    if is_arch_package() {
+        // This also checks its signature.
+        let package = update.download(on_chunk, || {}).await;
+        let package = package.map_err(|err| code(&err))?;
+        let launcher = Arc::clone(launcher);
+        let installing = move || launcher.install_arch_package(&package).or_code();
+        let installed = tauri::async_runtime::spawn_blocking(installing).await;
+        installed.map_err(|_| "failed")??;
+    } else {
+        let installed = update.download_and_install(on_chunk, || {}).await;
+        installed.map_err(|err| code(&err))?;
+    }
     Ok(true)
 }
 
+/// Whether it was installed with a package of Arch Linux, which the updater would take for an AppImage.
+fn is_arch_package() -> bool {
+    matches!(bundle_type(), Some(BundleType::Pacman))
+}
+
 async fn find(handle: &AppHandle) -> Answer<Option<Update>> {
-    let updater = handle
-        .updater_builder()
+    let mut updater = handle.updater_builder();
+    if is_arch_package() {
+        updater = updater.target("linux-x86_64-pacman");
+    }
+    let updater = updater
         // Without these, a connection that stalls would never end.
         .configure_client(|client| {
             client

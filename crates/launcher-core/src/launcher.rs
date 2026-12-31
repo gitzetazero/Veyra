@@ -35,6 +35,7 @@ use crate::{
     official, options,
     search::{self, Results},
     settings::{MEMORY_GB, Settings},
+    system,
     vault::Vault,
     wardrobe::{self, Change, Look, Wardrobe},
     worlds::{self, World},
@@ -518,6 +519,11 @@ impl Launcher {
         };
         files::create_dir(&path)?;
         Ok(path)
+    }
+
+    /// Installs a newer launcher from a package of Arch Linux. The system asks for the administrator's password.
+    pub fn install_arch_package(&self, package: &[u8]) -> Result {
+        system::install_arch_package(&self.folders.root, package)
     }
 
     pub fn contents(&self, id: &str) -> Result<Contents> {
