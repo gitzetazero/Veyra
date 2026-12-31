@@ -21,6 +21,9 @@ pub enum Error {
     Corrupt(String),
     #[error("not supported: {0}")]
     Unsupported(String),
+    /// The game only runs on this Mac with something of Apple's that is not installed.
+    #[error("Rosetta is not installed")]
+    Rosetta,
     #[error("{0} failed: {1}")]
     Process(String, String),
     /// The player has to sign in, or sign in again.
@@ -69,10 +72,13 @@ impl Error {
             Self::Disk { .. } => "disk",
             Self::Corrupt(_) => "corrupt",
             Self::Unsupported(_) => "unsupported",
+            Self::Rosetta => "rosetta",
             Self::Process(..) => "process",
             Self::SignIn(_) => "signIn",
             Self::NotOwned => "notOwned",
             Self::Xbox(_) => "xbox",
+            // Windows and macOS always have a password store. On Linux it is one more program.
+            Self::Vault(_) if cfg!(target_os = "linux") => "keyring",
             Self::Vault(_) => "vault",
             Self::NoPlayer => "noPlayer",
             Self::NoSkin => "noSkin",

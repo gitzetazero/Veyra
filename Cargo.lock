@@ -4484,6 +4484,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
+ "tar",
  "thiserror 2.0.24",
  "unicode-normalization",
  "ureq",

@@ -339,11 +339,8 @@ impl Http {
                     item.url
                 )));
             }
-            #[cfg(unix)]
             if item.executable {
-                use std::os::unix::fs::PermissionsExt;
-                let mode = fs::Permissions::from_mode(0o755);
-                fs::set_permissions(&part, mode).map_err(Error::disk(&part))?;
+                files::make_executable(&part)?;
             }
             let moved = fs::rename(&part, &item.path).map_err(Error::disk(&item.path));
             // Another installation may have just put the same file there and be using it.

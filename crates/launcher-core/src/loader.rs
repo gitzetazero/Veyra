@@ -14,6 +14,7 @@ use crate::{
     files::{self, Folders},
     minecraft::{self, Library, LoaderProfile, Version, maven_path},
     net::{Download, Hash, Http, Job},
+    system,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -188,7 +189,7 @@ impl Installer {
             return Ok(());
         }
         let values = self.values(folders, version)?;
-        let java = minecraft::java_program(folders, version.java_component(), true);
+        let java = minecraft::java_program(folders, version.java(), true);
         for step in &self.steps.processors {
             job.check()?;
             if step.sides.is_empty() || step.sides.iter().any(|s| s == "client") {
@@ -257,7 +258,7 @@ impl Installer {
             command.arg(literal(folders, &fill(argument, values))?);
         }
         command.current_dir(&self.folder);
-        hide_console(&mut command);
+        system::prepare(&mut command);
         let output = command.output().map_err(Error::disk(java))?;
         if output.status.success() {
             return Ok(());
@@ -304,18 +305,6 @@ fn fill(text: &str, values: &HashMap<String, String>) -> String {
         }
     }
     filled + rest
-}
-
-/// Without this, Windows opens a black window for each Java tool.
-pub(crate) fn hide_console(command: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    #[cfg(not(windows))]
-    let _ = command;
 }
 
 #[cfg(test)]

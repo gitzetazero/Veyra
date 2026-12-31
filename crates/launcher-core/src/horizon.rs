@@ -4,6 +4,7 @@
 //! Everything of it is in the game's folder: the worlds, and its launcher and versions in [`OWN`].
 
 use std::{
+    env::consts::{ARCH, OS},
     fs,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -20,25 +21,38 @@ use crate::{
     error::{Error, Result},
     files::{self, Folders},
     library::{Game, Source},
-    loader::hide_console,
     microsoft::now,
     minecraft::Version,
     net::{Download, Hash, Http, Job, Step},
-    options,
+    options, system,
 };
 
 pub const ID: &str = "horizon";
 pub const WEBSITE: &str = "https://playhorizon.dev/";
 /// Whether VEYRA can install it on this computer.
-pub const AVAILABLE: bool = cfg!(windows);
+pub const AVAILABLE: bool = PACKAGE.is_some();
 
 const RELEASES: &str = "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=50";
 const DOWNLOADS: &str = "https://github.com/horizon-rust/horizon/releases/download/";
-const PACKAGE: &str = if cfg!(target_arch = "aarch64") {
-    "horizon-launcher-windows-arm64.zip"
-} else {
-    "horizon-launcher-windows-x64.zip"
+/// The package for this computer, if there is one.
+const PACKAGE: Option<&str> = match (OS.as_bytes(), ARCH.as_bytes()) {
+    (b"windows", b"x86_64") => Some("horizon-launcher-windows-x64.zip"),
+    (b"windows", b"aarch64") => Some("horizon-launcher-windows-arm64.zip"),
+    (b"linux", b"x86_64") => Some("horizon-launcher-linux-x86_64.tar.gz"),
+    (b"macos", b"x86_64") => Some("horizon-launcher-macos-x64.zip"),
+    (b"macos", b"aarch64") => Some("horizon-launcher-macos-arm64.zip"),
+    _ => None,
 };
+/// What is taken out of the package: the program or, on macOS, the app it is in, which is signed as a whole.
+const APP: &str = if cfg!(windows) {
+    "horizon-launcher.exe"
+} else if cfg!(target_os = "macos") {
+    "Horizon.app"
+} else {
+    "horizon-launcher"
+};
+/// Where the program is in it.
+const INSIDE_APP: &str = "Contents/MacOS/horizon-launcher";
 /// Folder with Horizon's launcher and versions.
 const OWN: &str = "horizon-launcher";
 /// How often to look for a new version, in seconds. There are several a day.
@@ -69,7 +83,9 @@ fn newest(releases: Vec<Release>) -> Result<Asset> {
     let mut launchers = releases.into_iter().filter(|r| !r.prerelease);
     let release = launchers.find(|r| r.tag_name.starts_with("launcher@"));
     let mut assets = release.ok_or_else(missing)?.assets.into_iter();
-    let asset = assets.find(|a| a.name == PACKAGE).ok_or_else(missing)?;
+    let asset = assets
+        .find(|a| Some(a.name.as_str()) == PACKAGE)
+        .ok_or_else(missing)?;
     if asset.browser_download_url.starts_with(DOWNLOADS) {
         Ok(asset)
     } else {
@@ -119,6 +135,15 @@ impl From<SignedIn> for Accounts {
             face: None,
         });
         Self::new(list.collect(), active.as_deref())
+    }
+}
+
+fn program_in(folder: &Path) -> PathBuf {
+    let app = folder.join(APP);
+    if cfg!(target_os = "macos") {
+        app.join(INSIDE_APP)
+    } else {
+        app
     }
 }
 
@@ -190,7 +215,7 @@ impl Horizon {
             .strip_prefix("sha256:")
             .ok_or_else(|| Error::Corrupt("Horizon's launcher has no hash".into()))?;
         if saved.package != sha256 || !self.program().exists() {
-            let zip = self.own.join("package.zip");
+            let zip = self.own.join("package");
             let hash = Some(Hash::Sha256(sha256.into()));
             let file = Download::new(
                 asset.browser_download_url,
@@ -200,9 +225,7 @@ impl Horizon {
             );
             http.download(vec![file], true, job)?;
             job.step(Step::GettingHorizon);
-            files::unzip(&mut files::open_zip(&zip)?, |name| {
-                (name == "horizon-launcher.exe").then(|| Ok(self.program()))
-            })?;
+            self.unpack(&zip)?;
             // It only takes up space now.
             let _ = fs::remove_file(&zip);
             saved.package = sha256.into();
@@ -309,7 +332,36 @@ impl Horizon {
     }
 
     fn program(&self) -> PathBuf {
-        self.own.join("horizon-launcher.exe")
+        program_in(&self.own)
+    }
+
+    /// Replaces its launcher with the one in a package.
+    fn unpack(&self, package: &Path) -> Result {
+        // Apart, so that a package that is not right leaves what there was. macOS also refuses to run a program that
+        // has been written over.
+        let fresh = self.own.join("fresh");
+        let _ = fs::remove_dir_all(&fresh);
+        files::create_dir(&fresh)?;
+        #[cfg(target_os = "linux")]
+        files::untar(package, APP, &fresh.join(APP))?;
+        #[cfg(not(target_os = "linux"))]
+        files::unzip(&mut files::open_zip(package)?, |name| {
+            let (first, _) = name.split_once('/').unwrap_or((name, ""));
+            (first == APP).then(|| files::join(&fresh, name))
+        })?;
+        let program = program_in(&fresh);
+        if !program.is_file() {
+            return Err(Error::Corrupt("Horizon's package has no launcher".into()));
+        }
+        files::make_executable(&program)?;
+        let app = self.own.join(APP);
+        if app.is_dir() {
+            fs::remove_dir_all(&app).map_err(Error::disk(&app))?;
+        }
+        fs::rename(fresh.join(APP), &app).map_err(Error::disk(&app))?;
+        // It is empty now.
+        let _ = fs::remove_dir_all(&fresh);
+        Ok(())
     }
 
     fn output(&self) -> [PathBuf; 2] {
@@ -336,7 +388,13 @@ impl Horizon {
             .stdin(Stdio::null())
             .stdout(create(&out)?)
             .stderr(create(&log)?);
-        hide_console(&mut command);
+        system::prepare(&mut command);
+        #[cfg(unix)]
+        {
+            // The game is started by Horizon's launcher. In a group, [`close`] can find both.
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
         command.spawn().map_err(Error::disk(&program))
     }
 
@@ -379,13 +437,9 @@ impl Horizon {
 
 /// Asks the game that a command started to close, as its window's close button does. Without a window there is no
 /// world open yet, so then, or with `force`, the command and everything it started end at once.
-#[cfg_attr(
-    not(windows),
-    expect(unused_variables, reason = "Horizon is only offered on Windows")
-)]
+#[cfg(windows)]
 pub fn close(pid: u32, force: bool) {
     // Not `taskkill` without `/F`: it refuses because the game has a console host of its own.
-    #[cfg(windows)]
     if !force {
         let mut asked = false;
         for process in started_by(pid) {
@@ -397,9 +451,35 @@ pub fn close(pid: u32, force: bool) {
     }
     let mut command = Command::new("taskkill");
     command.args(["/F", "/T", "/PID", &pid.to_string()]);
-    hide_console(&mut command);
+    system::prepare(&mut command);
     // If it fails, it had already ended.
     let _ = command.stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+/// Asks the game that a command started to close, which it does after saving the world. Its launcher ends after it.
+/// Without a game, or with `force`, the command and everything it started end at once.
+#[cfg(unix)]
+pub fn close(pid: u32, force: bool) {
+    let group = pid.to_string();
+    let run = |program: &str, arguments: &[&str]| {
+        let mut command = Command::new(program);
+        command.args(arguments).stderr(Stdio::null());
+        system::prepare(&mut command);
+        // If it fails, everything had already ended.
+        command.output().map(|o| o.stdout).unwrap_or_default()
+    };
+    if !force {
+        let listed = run("pgrep", &["-g", &group]);
+        let listed = String::from_utf8_lossy(&listed);
+        let started: Vec<&str> = listed.lines().filter(|p| *p != group).collect();
+        if !started.is_empty() {
+            run("kill", &[&["-TERM"], started.as_slice()].concat());
+            return;
+        }
+    }
+    let signal = if force { "KILL" } else { "TERM" };
+    // Systems do not agree on how `kill` is given a group, but their shells do.
+    run("sh", &["-c", &format!("kill -s {signal} -- -{group}")]);
 }
 
 /// Horizon's launcher shares the console of who starts it with the game, which is a console program. Without one,
@@ -516,11 +596,12 @@ mod tests {
 
     #[test]
     fn finds_the_newest_launcher_among_the_releases() -> Result {
+        let name = PACKAGE.unwrap_or("none");
         let release = |tag: &str, prerelease: bool, host: &str| {
-            let url = format!("{host}{tag}/{PACKAGE}");
+            let url = format!("{host}{tag}/{name}");
             serde_json::json!({ "tag_name": tag, "prerelease": prerelease, "assets": [
                 { "name": "SHA256SUMS", "size": 1, "digest": null, "browser_download_url": "" },
-                { "name": PACKAGE, "size": 1, "digest": "sha256:00", "browser_download_url": url },
+                { "name": name, "size": 1, "digest": "sha256:00", "browser_download_url": url },
             ]})
         };
         let find = |list: serde_json::Value| {
@@ -598,6 +679,108 @@ mod account_tests {
     }
 }
 
+#[cfg(all(test, unix))]
+mod close_tests {
+    use std::{os::unix::process::CommandExt, time::Instant};
+
+    use super::*;
+
+    /// A launcher that waits for its game and then answers with 7.
+    fn launcher() -> std::io::Result<Child> {
+        let mut command = Command::new("sh");
+        command.args(["-c", "sleep 60; exit 7"]).process_group(0);
+        let child = command.spawn()?;
+        // Until it has started the game.
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(10) {
+            let listed = Command::new("pgrep")
+                .args(["-g", &child.id().to_string()])
+                .output()?;
+            if listed.stdout.iter().filter(|b| **b == b'\n').count() > 1 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        Ok(child)
+    }
+
+    #[test]
+    fn asking_closes_the_game_and_its_launcher_ends_after_it() -> std::io::Result<()> {
+        let mut child = launcher()?;
+        close(child.id(), false);
+        assert_eq!(child.wait()?.code(), Some(7));
+        Ok(())
+    }
+
+    #[test]
+    fn forcing_ends_everything() -> std::io::Result<()> {
+        let mut child = launcher()?;
+        close(child.id(), true);
+        // A signal ended it, so there is no code.
+        assert_eq!(child.wait()?.code(), None);
+        let left = Command::new("pgrep")
+            .args(["-g", &child.id().to_string()])
+            .output()?;
+        assert!(left.stdout.is_empty());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod package_tests {
+    use super::*;
+    use crate::files::testing::TempFolder;
+
+    #[cfg(target_os = "linux")]
+    fn pack(path: &Path, name: &str) -> std::io::Result<()> {
+        let file = flate2::write::GzEncoder::new(fs::File::create(path)?, Default::default());
+        let mut tar = tar::Builder::new(file);
+        let mut header = tar::Header::new_gnu();
+        header.set_size(3);
+        header.set_mode(0o644);
+        tar.append_data(&mut header, name, &b"new"[..])?;
+        tar.into_inner()?.finish()?;
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn pack(path: &Path, name: &str) -> std::io::Result<()> {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(fs::File::create(path)?);
+        zip.start_file(name, zip::write::SimpleFileOptions::default())?;
+        zip.write_all(b"new")?;
+        zip.finish()?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_package_replaces_the_launcher_only_if_it_has_one() -> Result {
+        let temp = TempFolder::new("horizon-package");
+        let horizon = Horizon::new(&Folders::new(&temp.0))?;
+        let package = temp.0.join("package");
+        let program = horizon.program();
+        files::write(&program, b"old")?;
+
+        pack(&package, "other").map_err(Error::disk(&package))?;
+        assert!(horizon.unpack(&package).is_err());
+        let read = || fs::read(&program).unwrap_or_default();
+        assert_eq!(read(), b"old");
+
+        let name = program.strip_prefix(&horizon.own);
+        let name = name.map_err(Error::format("test"))?.to_string_lossy();
+        pack(&package, &name.replace('\\', "/")).map_err(Error::disk(&package))?;
+        horizon.unpack(&package)?;
+        assert_eq!(read(), b"new");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&program).map_err(Error::disk(&program))?;
+            assert_eq!(mode.permissions().mode() & 0o777, 0o755);
+        }
+        Ok(())
+    }
+}
+
 #[cfg(all(test, windows))]
 mod console_tests {
     use super::*;
@@ -613,7 +796,7 @@ mod console_tests {
             b"@echo off\r\nsetlocal DisableDelayedExpansion\r\nset \"V=%~2\"\r\nset V\r\nexit 7\r\n",
         )?;
         let mut command = in_hidden_console(&script, &["play", "--world=a (1) !x! ^y"]);
-        hide_console(&mut command);
+        system::prepare(&mut command);
         let output = command.output().map_err(Error::disk(&script))?;
         let said = String::from_utf8_lossy(&output.stdout).into_owned();
         assert!(said.contains("V=--world=a (1) !x! ^y"), "{said}");

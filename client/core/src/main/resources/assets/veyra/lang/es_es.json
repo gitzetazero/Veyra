@@ -571,5 +571,6 @@
   "veyra.problem.invalidName": "Los nicks tienen entre 3 y 16 letras, números o guiones bajos.",
   "veyra.problem.notOwned": "Esa cuenta de Microsoft no tiene Minecraft.",
   "veyra.problem.xbox": "Xbox no deja entrar a esa cuenta. Entra una vez en xbox.com y vuelve a intentarlo.",
+  "veyra.problem.keyring": "Tu sistema no tiene un almacén de contraseñas donde guardar tu sesión. Instala GNOME Keyring o KWallet y vuelve a intentarlo.",
   "veyra.problem.vault": "El sistema no ha podido guardar tu sesión."
 }

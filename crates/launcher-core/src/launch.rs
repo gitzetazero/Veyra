@@ -15,10 +15,9 @@ use crate::{
     client::Built,
     error::{Error, Result},
     files::{self, Folders},
-    loader::hide_console,
     minecraft::{self, Version},
     net::hex,
-    options,
+    options, system,
 };
 
 /// Who plays. Offline players have an empty `token`.
@@ -181,7 +180,7 @@ pub fn start(folders: &Folders, version: &Version, session: &Session<'_>) -> Res
     let output = fs::File::create(&log).map_err(Error::disk(&log))?;
     let errors = output.try_clone().map_err(Error::disk(&log))?;
 
-    let java = minecraft::java_program(folders, version.java_component(), false);
+    let java = minecraft::java_program(folders, version.java(), false);
     let mut command = Command::new(&java);
     command
         .args(arguments(folders, version, session)?)
@@ -202,7 +201,7 @@ pub fn start(folders: &Folders, version: &Version, session: &Session<'_>) -> Res
     ] {
         command.env_remove(name);
     }
-    hide_console(&mut command);
+    system::prepare(&mut command);
     let mut child = command.spawn().map_err(Error::disk(&java))?;
     if let (Some(built), Some(mut input)) = (session.client, child.stdin.take()) {
         // Other programs can see what a game is started with, but not this. If it cannot be written the game has closed.
@@ -230,7 +229,7 @@ pub fn ask_to_close(pid: u32, force: bool) {
         command.args(force.then_some("-KILL")).arg(&pid);
         command
     };
-    hide_console(&mut command);
+    system::prepare(&mut command);
     // If it fails the game is still open, and the player can close it.
     let _ = command.stdout(Stdio::null()).stderr(Stdio::null()).status();
 }
@@ -267,7 +266,19 @@ pub(crate) fn close_windows(pid: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        thread,
+        time::{Duration, Instant},
+    };
+
     use super::*;
+    use crate::{
+        files::testing::TempFolder,
+        install,
+        library::{Game, Source},
+        net::{Http, Job},
+        official,
+    };
 
     fn version(json: &str) -> Result<Version> {
         serde_json::from_str(json).map_err(Error::format("test"))
@@ -323,6 +334,65 @@ mod tests {
         );
         assert!(can_enter_worlds(&version));
         Ok(())
+    }
+
+    /// Installs a game as the launcher does, opens it, and closes it when it has drawn something.
+    fn open(folders: &Folders, http: &Http, mut game: Game) -> Result {
+        let version = install::prepare(http, folders, &mut game, true, &Job::default())?;
+        let folder = folders.game(&game.id)?;
+        // Nobody wants to hear it.
+        files::write(&folder.join("options.txt"), b"soundCategory_master:0.0\n")?;
+        let player = Player::offline("Steve");
+        let session = Session {
+            client: None,
+            link: None,
+            folder: &folder,
+            player: &player,
+            client_id: "test",
+            memory_gb: 2,
+            language: None,
+            world: None,
+        };
+        let mut child = start(folders, &version, &session)?;
+        let pid = child.id();
+        let log = folder.join("logs/veyra.log");
+        let said = || String::from_utf8_lossy(&fs::read(&log).unwrap_or_default()).into_owned();
+        let wait = |seconds: u64, done: &mut dyn FnMut() -> bool| {
+            let started = Instant::now();
+            while !done() && started.elapsed() < Duration::from_secs(seconds) {
+                thread::sleep(Duration::from_millis(500));
+            }
+            done()
+        };
+        let mut ended = || child.try_wait().ok().flatten().is_some();
+        // All its textures are put together once it has a window.
+        let drawn = || said().contains("-atlas");
+        wait(180, &mut || drawn() || ended());
+        let opened = drawn();
+        ask_to_close(pid, false);
+        let closed = wait(60, &mut ended);
+        if !closed {
+            ask_to_close(pid, true);
+        }
+        let _ = child.wait();
+        assert!(opened, "{} did not open:\n{}", game.minecraft, said());
+        assert!(closed, "{} did not close:\n{}", game.minecraft, said());
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "downloads and opens Minecraft"]
+    fn opens_old_and_new_versions() -> Result {
+        let temp = TempFolder::new("open");
+        let (folders, http) = (Folders::new(&temp.0), Http::default());
+        for id in ["1.12.2", "1.16.5", "1.20.1"] {
+            let mut game = Game::new(id, id, Source::Mojang, 2);
+            game.minecraft = id.into();
+            open(&folders, &http, game)?;
+            eprintln!("{id} opened and closed");
+        }
+        // With Fabric and its mods.
+        open(&folders, &http, official::game(2))
     }
 
     #[test]

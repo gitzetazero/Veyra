@@ -1161,6 +1161,10 @@ impl Launcher {
     // ---------- Accounts ----------
 
     fn sign_in(self: &Arc<Self>) -> Result {
+        if cfg!(target_os = "linux") {
+            // It may have no password store. Better to know before going to Microsoft's page.
+            self.vault.check()?;
+        }
         let code = microsoft::request_code(&self.http, self.client_id)?;
         let job = Arc::new(Job::default());
         self.show(|data| {
@@ -1634,7 +1638,6 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(windows)]
     #[test]
     fn horizon_accounts_need_horizon() -> Result {
         let temp = TempFolder::new("launcher-horizon-accounts");

@@ -63,6 +63,11 @@ impl Vault {
         files::write(&self.file, &seal(&key, tokens)?)
     }
 
+    /// Fails if the system has nowhere to keep the key.
+    pub fn check(&self) -> Result {
+        self.key().map(|_| ())
+    }
+
     fn entry(&self) -> Result<keyring::Entry> {
         keyring::Entry::new(&self.service, "sign-ins").map_err(|err| Error::Vault(err.to_string()))
     }
