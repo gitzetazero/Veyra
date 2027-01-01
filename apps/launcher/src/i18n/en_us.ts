@@ -149,11 +149,15 @@ export const en_us = {
   'error.disk': 'Could not write to the disk. Check that there is free space.',
   'error.corrupt': 'A file arrived damaged. Try again.',
   'error.unsupported': 'Veyra cannot install this yet.',
+  'error.rosetta':
+    'This version needs Rosetta, by Apple. Open Terminal, type “softwareupdate --install-rosetta” and try again.',
   'error.process': 'The game closed because of an error.',
   'error.signIn': 'Sign in to play.',
   'error.notOwned': 'That Microsoft account does not own Minecraft.',
   'error.xbox': 'Xbox does not let that account in. Sign in once at xbox.com and try again.',
   'error.vault': 'The system could not save your sign-in.',
+  'error.keyring':
+    'Your system has no password store to keep your sign-in. Install GNOME Keyring or KWallet and try again.',
   'error.needsPremium': 'Sign in with a Premium account first.',
   'error.invalidName': 'Use 3 to 16 letters, digits or underscores.',
   'error.nameTaken': 'You already have an account with that name.',

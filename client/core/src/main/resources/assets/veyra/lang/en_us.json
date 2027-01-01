@@ -571,5 +571,6 @@
   "veyra.problem.invalidName": "Names have 3 to 16 letters, numbers or underscores.",
   "veyra.problem.notOwned": "That Microsoft account does not have Minecraft.",
   "veyra.problem.xbox": "Xbox does not let that account in. Sign in once at xbox.com and try again.",
+  "veyra.problem.keyring": "Your system has no password store to keep your session. Install GNOME Keyring or KWallet and try again.",
   "veyra.problem.vault": "The system could not save your session."
 }

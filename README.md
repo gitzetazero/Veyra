@@ -6,8 +6,22 @@
   <br><br>
   <a href="https://github.com/gitzetazero/Veyra/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/download-dark.png"><img src=".github/assets/download-light.png" width="236" alt="Download for Windows"></picture></a>
   <br>
-  <sub>Windows 10 or 11, 64-bit. In English and Spanish.</sub>
+  <sub>Windows 10 or 11, 64-bit. Also for <a href="https://github.com/gitzetazero/Veyra/releases/latest">Mac and Linux</a>. In English and Spanish.</sub>
 </p>
+
+| System | File | Needs |
+|---|---|---|
+| Windows | `Veyra-setup.exe` | Windows 10 or 11, 64-bit |
+| Mac with Apple Silicon | `Veyra-apple-silicon.dmg` | macOS 13. Minecraft before 1.19 also needs [Rosetta](https://support.apple.com/102527) |
+| Mac with Intel | `Veyra-intel.dmg` | macOS 13 |
+| CachyOS, Arch, EndeavourOS, Manjaro | `Veyra.pkg.tar.zst` | Install it with `sudo pacman -U Veyra.pkg.tar.zst` |
+| Linux Mint, Ubuntu, Debian, Pop!_OS, Zorin, MX | `Veyra.deb` | Ubuntu 22.04, Debian 12 or newer |
+| Fedora, Nobara, openSUSE Tumbleweed | `Veyra.rpm` | A version that is still supported |
+| SteamOS, Bazzite and any other Linux | `Veyra.AppImage` | Make it executable and open it. On SteamOS, in desktop mode |
+
+On Linux, Veyra needs a 64-bit Intel or AMD processor, and a password store such as GNOME Keyring or KWallet to keep your sign-in.
+
+Veyra does not have a certificate from Apple yet. The first time, macOS only opens it from System Settings → Privacy & Security → Open Anyway.
 
 ## What you can play
 
@@ -53,7 +67,7 @@ None of it is a cheat. Each server has its own rules about mods, so read them be
 - **Mods**: turn them on and off, add them and update them.
 - **Accounts**: switch between Premium and No Premium ones, and change the skin and the cape of the Premium ones. Adding a No Premium account needs a Premium one first.
 - **Updates**: it asks GitHub for a new version when it opens, and installs it when you say so.
-- **Your files**: it never touches `.minecraft`. Everything is in `%LOCALAPPDATA%\dev.veyra.launcher`.
+- **Your files**: it never touches `.minecraft`. Everything is in `%LOCALAPPDATA%\dev.veyra.launcher` on Windows, `~/Library/Application Support/dev.veyra.launcher` on a Mac and `~/.local/share/dev.veyra.launcher` on Linux.
 - **Your safety**: every download is checked against the hash its author publishes, new versions of Veyra must be signed with its key, and sign-ins are encrypted. Your Microsoft password is only typed on Microsoft's page.
 
 ## How it is made
@@ -68,7 +82,7 @@ Everything is done in Rust; the window is [Tauri](https://tauri.app) with a smal
 
 ## Building
 
-You need Rust (the version in `rust-toolchain.toml`), Node.js LTS and pnpm. The VEYRA client also needs JDK 25.
+You need Rust (the version in `rust-toolchain.toml`), Node.js LTS and pnpm. The VEYRA client also needs JDK 25, and the launcher on Linux [what Tauri asks for](https://tauri.app/start/prerequisites/#linux).
 
 ```bash
 cargo test

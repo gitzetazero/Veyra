@@ -62,6 +62,7 @@ pub fn prepare(
     job.check()?;
 
     let mut version = Version::load(http, folders, &game.minecraft)?;
+    version.java().check()?;
     let loader = game
         .loader
         .as_ref()
@@ -71,13 +72,12 @@ pub fn prepare(
         version = version.with_loader(loader.profile.clone());
         list.extend(loader.downloads.iter().cloned());
     }
+    if cfg!(target_os = "macos") {
+        version.mend_jna();
+    }
     list.extend(version.downloads(folders)?);
     list.extend(version.assets(http, folders)?);
-    list.extend(minecraft::java_downloads(
-        http,
-        folders,
-        version.java_component(),
-    )?);
+    list.extend(minecraft::java_downloads(http, folders, version.java())?);
     http.download(list, thorough, job)?;
 
     version.extract_natives(folders)?;

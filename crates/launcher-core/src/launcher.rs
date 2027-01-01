@@ -35,6 +35,7 @@ use crate::{
     official, options,
     search::{self, Results},
     settings::{MEMORY_GB, Settings},
+    system,
     vault::Vault,
     wardrobe::{self, Change, Look, Wardrobe},
     worlds::{self, World},
@@ -518,6 +519,11 @@ impl Launcher {
         };
         files::create_dir(&path)?;
         Ok(path)
+    }
+
+    /// Installs a newer launcher from a package of Arch Linux. The system asks for the administrator's password.
+    pub fn install_arch_package(&self, package: &[u8]) -> Result {
+        system::install_arch_package(&self.folders.root, package)
     }
 
     pub fn contents(&self, id: &str) -> Result<Contents> {
@@ -1161,6 +1167,10 @@ impl Launcher {
     // ---------- Accounts ----------
 
     fn sign_in(self: &Arc<Self>) -> Result {
+        if cfg!(target_os = "linux") {
+            // It may have no password store. Better to know before going to Microsoft's page.
+            self.vault.check()?;
+        }
         let code = microsoft::request_code(&self.http, self.client_id)?;
         let job = Arc::new(Job::default());
         self.show(|data| {
@@ -1634,7 +1644,6 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(windows)]
     #[test]
     fn horizon_accounts_need_horizon() -> Result {
         let temp = TempFolder::new("launcher-horizon-accounts");

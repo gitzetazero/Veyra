@@ -239,12 +239,22 @@ pub struct Http(ureq::Agent);
 
 impl Default for Http {
     fn default() -> Self {
+        #[cfg(target_os = "linux")]
+        {
+            // If there is one already, it is fine too.
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        }
+        // The system's own TLS, except on Linux, where each distribution has another. Always the system's certificates.
+        let tls = if cfg!(target_os = "linux") {
+            TlsProvider::Rustls
+        } else {
+            TlsProvider::NativeTls
+        };
         let config = ureq::Agent::config_builder()
             .https_only(true)
-            // The system's own TLS and certificates.
             .tls_config(
                 TlsConfig::builder()
-                    .provider(TlsProvider::NativeTls)
+                    .provider(tls)
                     .root_certs(RootCerts::PlatformVerifier)
                     .build(),
             )
@@ -339,11 +349,8 @@ impl Http {
                     item.url
                 )));
             }
-            #[cfg(unix)]
             if item.executable {
-                use std::os::unix::fs::PermissionsExt;
-                let mode = fs::Permissions::from_mode(0o755);
-                fs::set_permissions(&part, mode).map_err(Error::disk(&part))?;
+                files::make_executable(&part)?;
             }
             let moved = fs::rename(&part, &item.path).map_err(Error::disk(&item.path));
             // Another installation may have just put the same file there and be using it.

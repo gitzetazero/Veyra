@@ -4,6 +4,7 @@
 use std::{
     collections::{BTreeMap, HashSet},
     path::{Path, PathBuf},
+    process::{Command, Stdio},
 };
 
 use serde::Deserialize;
@@ -319,7 +320,47 @@ impl Library {
     }
 }
 
+/// The first JNA that does not end the game on macOS when a library is not where it looks first, as the ones Minecraft
+/// asks for are not. This copy is Mojang's, from Minecraft 1.21.1.
+const MENDED_JNA: &str = "5.14.0";
+const MENDED_JNA_FILES: [(&str, &str, u64); 2] = [
+    (
+        "net.java.dev.jna:jna",
+        "67bf3eaea4f0718cb376a181a629e5f88fa1c9dd",
+        1_878_533,
+    ),
+    (
+        "net.java.dev.jna:jna-platform",
+        "28934d48aed814f11e4c584da55c49fa7032b31b",
+        1_369_287,
+    ),
+];
+
 impl Version {
+    /// Replaces the JNA of Minecraft 1.17 to 1.20.1, which ends the game on macOS. Older versions have JNA 3 or 4, which
+    /// this one cannot stand in for.
+    pub fn mend_jna(&mut self) {
+        for library in &mut self.libraries {
+            let mended = MENDED_JNA_FILES.iter().find(|(name, ..)| {
+                let version = library.name.strip_prefix(name);
+                let version = version.and_then(|v| v.strip_prefix(":5."));
+                let minor = version.and_then(|v| v.split('.').next()?.parse::<u32>().ok());
+                minor.is_some_and(|minor| minor < 13)
+            });
+            if let Some((name, sha1, size)) = mended {
+                *library = Library {
+                    name: format!("{name}:{MENDED_JNA}"),
+                    downloads: LibraryDownloads::default(),
+                    natives: BTreeMap::new(),
+                    rules: std::mem::take(&mut library.rules),
+                    url: None,
+                    sha1: Some((*sha1).into()),
+                    size: Some(*size),
+                };
+            }
+        }
+    }
+
     /// The version file, kept on disk once downloaded.
     pub fn load(http: &Http, folders: &Folders, id: &str) -> Result<Self> {
         let path = files::join(&folders.versions(), &format!("{id}/{id}.json"))?;
@@ -370,10 +411,19 @@ impl Version {
         Some((path, logging))
     }
 
-    pub fn java_component(&self) -> &str {
-        self.java_version
-            .as_ref()
-            .map_or("jre-legacy", |j| j.component.as_str())
+    pub fn java(&self) -> Java<'_> {
+        let component = self.java_version.as_ref();
+        Java {
+            component: component.map_or("jre-legacy", |j| j.component.as_str()),
+            intel: cfg!(all(target_os = "macos", target_arch = "aarch64"))
+                && !self.knows_apple_silicon(),
+        }
+    }
+
+    /// Whether its native code is also for Apple's own processors, which is so since 1.19.
+    fn knows_apple_silicon(&self) -> bool {
+        let mut names = self.libraries.iter().map(|l| l.name.as_str());
+        names.any(|name| name.ends_with(":natives-macos-arm64"))
     }
 
     /// Libraries to start the game with, in order, without the ones for other systems.
@@ -484,6 +534,47 @@ pub struct LoaderProfile {
 
 // ---------- Java ----------
 
+/// One of the Java builds that Mojang publishes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Java<'a> {
+    component: &'a str,
+    /// The one for Intel, on a Mac with one of Apple's own processors.
+    intel: bool,
+}
+
+impl Java<'_> {
+    /// Fails if this computer cannot run it.
+    pub fn check(self) -> Result {
+        if !self.intel {
+            return Ok(());
+        }
+        // Rosetta is what runs Intel programs there, and it does not always come installed.
+        let tried = Command::new("/usr/bin/arch")
+            .args(["-x86_64", "/usr/bin/true"])
+            .stderr(Stdio::null())
+            .status();
+        if tried.is_ok_and(|status| status.success()) {
+            Ok(())
+        } else {
+            Err(Error::Rosetta)
+        }
+    }
+
+    /// Name of its folder. Both builds of the same Java can be there.
+    fn folder(self) -> String {
+        let end = if self.intel { "-intel" } else { "" };
+        format!("{}{end}", self.component)
+    }
+
+    fn platform(self) -> Result<&'static str> {
+        if self.intel {
+            Ok("mac-os")
+        } else {
+            java_platform()
+        }
+    }
+}
+
 /// Mojang's name for the Java build of this system.
 fn java_platform() -> Result<&'static str> {
     Ok(match (std::env::consts::OS, std::env::consts::ARCH) {
@@ -497,8 +588,8 @@ fn java_platform() -> Result<&'static str> {
 }
 
 /// The Java program. `console` is the one that shows its output, for tools.
-pub fn java_program(folders: &Folders, component: &str, console: bool) -> PathBuf {
-    let home = folders.java().join(component);
+pub fn java_program(folders: &Folders, java: Java<'_>, console: bool) -> PathBuf {
+    let home = folders.java().join(java.folder());
     if cfg!(windows) {
         home.join("bin")
             .join(if console { "java.exe" } else { "javaw.exe" })
@@ -510,7 +601,7 @@ pub fn java_program(folders: &Folders, component: &str, console: bool) -> PathBu
 }
 
 /// The files of the Java that Mojang publishes for a version.
-pub fn java_downloads(http: &Http, folders: &Folders, component: &str) -> Result<Vec<Download>> {
+pub fn java_downloads(http: &Http, folders: &Folders, java: Java<'_>) -> Result<Vec<Download>> {
     #[derive(Deserialize)]
     struct Build {
         manifest: Artifact,
@@ -533,14 +624,15 @@ pub fn java_downloads(http: &Http, folders: &Folders, component: &str) -> Result
         },
     }
 
-    let home = files::join(&folders.java(), component)?;
+    let (component, folder) = (java.component, java.folder());
+    let home = files::join(&folders.java(), &folder)?;
     // Next to the folder and not inside, where only Java's own files go.
-    let saved = folders.java().join(format!("{component}.json"));
+    let saved = folders.java().join(format!("{folder}.json"));
     let manifest: Manifest = match files::read_json(&saved).unwrap_or(None) {
         Some(manifest) => manifest,
         None => {
             type Builds = BTreeMap<String, BTreeMap<String, Vec<Build>>>;
-            let platform = java_platform()?;
+            let platform = java.platform()?;
             let mut builds: Builds = http.json(JAVA_URL)?;
             let build = builds
                 .remove(platform)
@@ -628,6 +720,68 @@ mod tests {
         assert_eq!(path("a.b:c:1").as_deref(), Some("a/b/c/1/c-1.jar"));
         assert_eq!(path("a.b:c:1:x@txt").as_deref(), Some("a/b/c/1/c-1-x.txt"));
         assert_eq!(path("a:b"), None);
+    }
+
+    #[test]
+    fn versions_without_native_code_for_apple_silicon_need_intel_java() -> Result {
+        let apple = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+        let old: Version = parse(
+            r#"{"id":"1.18.2","mainClass":"m","javaVersion":{"component":"java-runtime-beta"},
+            "libraries":[{"name":"org.lwjgl:lwjgl:3.2.1","natives":{"osx":"natives-macos"}}]}"#,
+        );
+        assert!(!old.knows_apple_silicon());
+        assert_eq!(old.java().intel, apple);
+        let new: Version = parse(
+            r#"{"id":"1.19","mainClass":"m","javaVersion":{"component":"java-runtime-gamma"},"libraries":[
+            {"name":"org.lwjgl:lwjgl:3.3.1:natives-macos"},{"name":"org.lwjgl:lwjgl:3.3.1:natives-macos-arm64"}]}"#,
+        );
+        assert!(new.knows_apple_silicon());
+        assert!(!new.java().intel);
+        new.java().check()
+    }
+
+    #[test]
+    fn only_the_jna_that_ends_the_game_is_replaced() -> Result {
+        let mut version: Version = parse(
+            r#"{"id":"1.20.1","mainClass":"m","libraries":[
+            {"name":"net.java.dev.jna:jna:5.12.1","downloads":{"artifact":{"url":"old","path":"old.jar"}}},
+            {"name":"net.java.dev.jna:jna-platform:5.8.0"},{"name":"net.java.dev.jna:jna:4.4.0"},
+            {"name":"net.java.dev.jna:platform:3.4.0"},{"name":"net.java.dev.jna:jna:5.13.0"},
+            {"name":"net.java.dev.jna:jna:5.19.1-mojang"},{"name":"a:b:5.1.0"}]}"#,
+        );
+        version.mend_jna();
+        let names: Vec<_> = version.libraries.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "net.java.dev.jna:jna:5.14.0",
+                "net.java.dev.jna:jna-platform:5.14.0",
+                "net.java.dev.jna:jna:4.4.0",
+                "net.java.dev.jna:platform:3.4.0",
+                "net.java.dev.jna:jna:5.13.0",
+                "net.java.dev.jna:jna:5.19.1-mojang",
+                "a:b:5.1.0"
+            ]
+        );
+        let first = version.libraries.first();
+        let first = first.map(|l| l.download(&Folders::new("r"))).transpose()?;
+        assert_eq!(
+            first.flatten().map(|d| d.url).as_deref(),
+            Some("https://libraries.minecraft.net/net/java/dev/jna/jna/5.14.0/jna-5.14.0.jar")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn both_builds_of_a_java_have_their_own_folder() -> Result {
+        let java = |intel| Java {
+            component: "jre-legacy",
+            intel,
+        };
+        assert_eq!(java(false).folder(), "jre-legacy");
+        assert_eq!(java(true).folder(), "jre-legacy-intel");
+        assert_eq!(java(true).platform()?, "mac-os");
+        Ok(())
     }
 
     #[test]

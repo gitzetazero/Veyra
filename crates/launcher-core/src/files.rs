@@ -182,6 +182,38 @@ pub fn unzip(zip: &mut Zip, target: impl Fn(&str) -> Option<Result<PathBuf>>) ->
     Ok(())
 }
 
+/// Extracts one file of a `.tar.gz`.
+#[cfg(target_os = "linux")]
+pub fn untar(package: &Path, name: &str, target: &Path) -> Result {
+    let what = package.display().to_string();
+    let file = fs::File::open(package).map_err(Error::disk(package))?;
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
+    for entry in tar.entries().map_err(Error::format(&what))? {
+        let mut entry = entry.map_err(Error::format(&what))?;
+        let path = entry.path().map_err(Error::format(&what))?;
+        let found = path.strip_prefix(".").unwrap_or(&path) == Path::new(name);
+        if found && entry.header().entry_type().is_file() {
+            let mut file = fs::File::create(target).map_err(Error::disk(target))?;
+            std::io::copy(&mut entry, &mut file).map_err(Error::disk(target))?;
+            return Ok(());
+        }
+    }
+    Err(Error::Corrupt(format!("{what} without {name}")))
+}
+
+/// Lets a file be run as a program. On Windows its name says so.
+pub fn make_executable(path: &Path) -> Result {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::Permissions::from_mode(0o755);
+        fs::set_permissions(path, mode).map_err(Error::disk(path))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
 #[cfg(test)]
 pub(crate) mod testing {
     use std::{fs, path::PathBuf};

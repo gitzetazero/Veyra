@@ -5,10 +5,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Veyra, el launcher pequeño para Minecraft: Java Edition</title>
-    <meta name="description" content="Una ventana pequeña con todas tus instancias de Minecraft. Gratis, de código abierto, sin anuncios ni telemetría. Para Windows 10 y 11." />
+    <meta name="description" content="Una ventana pequeña con todas tus instancias de Minecraft. Gratis, de código abierto, sin anuncios ni telemetría. Para Windows, Mac y Linux." />
     <meta name="theme-color" content="#f0f0ef" />
     <meta property="og:title" content="Veyra, el launcher pequeño para Minecraft: Java Edition" />
-    <meta property="og:description" content="Una ventana pequeña con todas tus instancias de Minecraft. Gratis, de código abierto, sin anuncios ni telemetría. Para Windows 10 y 11." />
+    <meta property="og:description" content="Una ventana pequeña con todas tus instancias de Minecraft. Gratis, de código abierto, sin anuncios ni telemetría. Para Windows, Mac y Linux." />
     <meta property="og:image" content="https://gitzetazero.github.io/Veyra/assets/banner.png" />
     <meta property="og:url" content="https://gitzetazero.github.io/Veyra/es/" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -34,6 +34,10 @@
             <p>Una ventana con todas tus instancias. La abres, pulsas Jugar y ya está.</p>
             <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-setup.exe">Descargar para Windows</a>
             <p class="needs">Gratis. Windows 10 u 11, de 64 bits.</p>
+            <ul class="others" aria-label="Otros sistemas">
+              <li>Mac: <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-apple-silicon.dmg">Apple Silicon</a> o <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-intel.dmg">Intel</a></li>
+              <li>Linux: <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.pkg.tar.zst">CachyOS y Arch</a>, <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.deb">Mint, Ubuntu y Debian</a>, <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.rpm">Fedora y openSUSE</a> o <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.AppImage">SteamOS, Bazzite y otros</a></li>
+            </ul>
           </div>
           <img class="window" src="../assets/library-es.png" width="440" height="600" alt="La ventana de Veyra: VEYRA con un botón Jugar, Horizon y dos versiones de Minecraft." />
         </div>
@@ -148,10 +152,14 @@
         <dl>
           <dt>¿Por qué me avisa Windows?</dt>
           <dd>El instalador todavía no tiene un certificado de Windows. Si ves «Windows protegió su PC», elige Más información y luego Ejecutar de todas formas. La suma de comprobación está en la página de la versión.</dd>
+          <dt>¿Por qué no lo abre mi Mac?</dt>
+          <dd>Veyra todavía no tiene un certificado de Apple. Muévelo a Aplicaciones e intenta abrirlo. Después ve a Ajustes del Sistema, Privacidad y seguridad, y elige Abrir igualmente. Solo se hace una vez.</dd>
           <dt>¿Se actualiza solo?</dt>
           <dd>Te avisa cuando hay una versión nueva y la instala cuando pulsas Actualizar.</dd>
-          <dt>¿Hay versión para Mac o Linux?</dt>
-          <dd>De momento no. Solo Windows, de 64 bits.</dd>
+          <dt>¿Qué necesito en Mac o Linux?</dt>
+          <dd>En un Mac, macOS 13 o posterior. Con Apple Silicon, las versiones de Minecraft anteriores a la 1.19 también necesitan Rosetta, que es gratis. En Linux, un procesador Intel o AMD de 64 bits y un almacén de contraseñas como GNOME Keyring o KWallet, para guardar tu sesión.</dd>
+          <dt>¿Qué archivo de Linux es el mío?</dt>
+          <dd>El de CachyOS y Arch también sirve para EndeavourOS y Manjaro. El de Mint, Ubuntu y Debian, para Pop!_OS, Zorin y MX. El de Fedora, para Nobara. En cualquier otro, usa el AppImage: hazlo ejecutable y ábrelo.</dd>
           <dt>¿Puedo ver cómo está hecho?</dt>
           <dd>Sí. Está escrito en Rust y <a href="https://github.com/gitzetazero/Veyra">todo el código está en GitHub</a>, con la licencia GPL-3.0.</dd>
         </dl>
@@ -160,8 +168,12 @@
       <div class="end">
         <div class="wrap">
           <h2>Pruébalo</h2>
-          <p>Son pocos megas y no hace falta ser administrador.</p>
+          <p>En Windows y Mac son pocos megas. En Linux, el AppImage ocupa más porque lleva dentro todo lo que necesita.</p>
           <a class="download" href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-setup.exe">Descargar para Windows</a>
+          <ul class="others" aria-label="Otros sistemas">
+            <li>Mac: <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-apple-silicon.dmg">Apple Silicon</a> o <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra-intel.dmg">Intel</a></li>
+            <li>Linux: <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.pkg.tar.zst">CachyOS y Arch</a>, <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.deb">Mint, Ubuntu y Debian</a>, <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.rpm">Fedora y openSUSE</a> o <a href="https://github.com/gitzetazero/Veyra/releases/latest/download/Veyra.AppImage">SteamOS, Bazzite y otros</a></li>
+          </ul>
         </div>
       </div>
     </main>

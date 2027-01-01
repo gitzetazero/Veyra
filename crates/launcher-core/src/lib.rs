@@ -23,6 +23,7 @@ pub mod options;
 pub mod search;
 pub mod settings;
 pub mod skin;
+mod system;
 pub mod vault;
 pub mod wardrobe;
 pub mod worlds;

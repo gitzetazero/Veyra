@@ -200,18 +200,23 @@ fn on_event(handle: &AppHandle, event: Event<'_>) {
     }
 }
 
+/// Shows the launcher when it is opened again.
+fn come_back(handle: &AppHandle) {
+    // Its window may have been closed while VEYRA is open.
+    if handle.get_webview_window("main").is_none()
+        && let Err(err) = open_window(handle)
+    {
+        eprintln!("could not open the window: {err}");
+    }
+    show_window(handle, true);
+}
+
 /// Starts the app. Exits with status 1 if the window cannot be created.
 pub fn run() {
     let result = tauri::Builder::default()
         // Two launchers would write over each other's games.
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
-            // It may have been closed while VEYRA is open.
-            if handle.get_webview_window("main").is_none()
-                && let Err(err) = open_window(handle)
-            {
-                eprintln!("could not open the window: {err}");
-            }
-            show_window(handle, true)
+            come_back(handle);
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -269,6 +274,15 @@ pub fn run() {
         }
     };
     app.run(|handle, event| {
+        // Clicking it in the Dock does not start another one.
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } = event
+        {
+            come_back(handle);
+        }
         // Without its window, which is what weighs, the launcher keeps talking with a VEYRA that is open.
         if let RunEvent::ExitRequested {
             code: None, api, ..
