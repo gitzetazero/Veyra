@@ -4,12 +4,11 @@
     "targets": ["appimage", "deb", "rpm", "pacman"],
     "linux": {
       "deb": {
-        "depends": ["libxtst6"],
-        "recommends": ["gnome-keyring | kwalletmanager", "x11-xserver-utils"]
+        "depends": ["libxtst6", "x11-xserver-utils"],
+        "recommends": ["gnome-keyring | kwalletmanager"]
       },
       "rpm": {
-        "depends": ["libXtst.so.6()(64bit)"],
-        "recommends": ["xrandr"]
+        "depends": ["libXtst.so.6()(64bit)", "xrandr"]
       },
       "pacman": {
         "depends": ["libxtst", "polkit", "xorg-xrandr"],

@@ -37,7 +37,8 @@ case " $ID ${ID_LIKE-} " in
   *) exit 1 ;;
 esac
 
-command -v useradd runuser xrandr
+# What Minecraft before 1.13 needs has to come with the package.
+command -v xrandr
 useradd --create-home player
 chmod +x out/Veyra.AppImage tests/core
 mkdir -p shots /tmp/screen
